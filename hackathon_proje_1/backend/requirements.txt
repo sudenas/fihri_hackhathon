@@ -13,3 +13,7 @@ c2pa-python>=0.39
 invisible-watermark>=0.2
 # Windows'ta kurulum hatası verirse: PYTHONUTF8=1 pip install trustmark
 trustmark>=0.9
+# İklim risk modelleri (iklim/risk.py): Colab'da eğitilen sürümle aynı ana sürüm olmalı
+scikit-learn>=1.3
+joblib
+requests
