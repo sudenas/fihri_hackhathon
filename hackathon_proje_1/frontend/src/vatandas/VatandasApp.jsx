@@ -194,7 +194,12 @@ export default function VatandasApp() {
     try {
       setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1], telefon: tel, eposta: ep }));
     } catch (err) {
-      setHata(`Gönderilemedi, lütfen tekrar deneyin. (${err.message})`);
+      if (err.status === 422) { // ör. fotoğrafta arıza yok: backend nedenini Türkçe yazar, başka fotoğraf seçilir
+        setHata(err.message);
+        if (/fotoğraf/i.test(err.message)) { setFoto(null); setOnizleme(null); }
+      } else {
+        setHata(`Gönderilemedi, lütfen tekrar deneyin. (${err.message})`);
+      }
     } finally {
       setGonderiliyor(false);
     }

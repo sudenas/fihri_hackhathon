@@ -26,3 +26,4 @@ dist-ssr
 .env
 dist-android
 dist-demo
+dist-kamu

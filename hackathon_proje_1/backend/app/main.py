@@ -17,7 +17,8 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Security, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
@@ -136,6 +137,13 @@ YZ_RED_MESAJI = ("Gönderdiğiniz görsel yapay zekâ ile üretilmiş görünüy
                  "Arızayı gördüyseniz yerinde çektiğiniz bir fotoğrafla tekrar gönderebilirsiniz.")
 SMS_METNI = "Karabük Belediyesi: Bildirdiğiniz {sinif} giderildi. Teşekkür ederiz."
 EPOSTA_KONUSU = "Bildirdiğiniz arıza giderildi"
+UYGUNSUZ_FOTO_MESAJI = ("Bu fotoğrafta yol, su, elektrik ya da kaldırım arızası göremedik, bu yüzden ihbar "
+                        "gönderilmedi. Lütfen arızayı yakından ve net gösteren bir fotoğraf çekin.")
+_uygunsuz = {"sayi": 0}
+
+
+def _uygunsuz_say():
+    _uygunsuz["sayi"] += 1
 ESKI_GORUNTU_MESAJI = "Teşekkür ederiz. Bu arıza fotoğrafınızdan sonra giderilmiş görünüyor; yeni bir iş açılmadı."
 TEKRAR_KONTROL_SAYISI = 500  # sahte ihbar kontrolünde karşılaştırılan son fotoğraf sayısı
 
@@ -180,7 +188,9 @@ def saglik():
             "yapay_zeka_kontrolu": {"c2pa": True, "meta_veri": True, "filigran": yz_tespit.filigran_hazir(),
                                     "model": ayarlar.YZ_MODEL if yz_tespit.model_hazir() else None,
                                     "esik": ayarlar.YZ_ESIK},
-            "inceleme_bekleyen": _bekleyen_sayisi()}
+            "inceleme_bekleyen": _bekleyen_sayisi(),
+            "uygunsuz_foto_reddedilen": _uygunsuz["sayi"],
+            "vatandas_uygulamasi": "/uygulama/" if ayarlar.VATANDAS_UYGULAMA.is_dir() else None}
 
 
 def _bekleyen_sayisi():
@@ -264,6 +274,13 @@ def ihbar_olustur(foto: UploadFile = File(...),
         raise HTTPException(422, "Fotoğraf işlenemedi. Lütfen başka bir fotoğraf deneyin.")
 
     ana = g["ana_tespit"]
+    if ana is None and ayarlar.UYGUNSUZ_FOTO_REDDET:
+        # Fotoğrafta yol, su, elektrik ya da kaldırım arızası yok (manzara, selfie, ekran görüntüsü...):
+        # ihbar kaydedilmez, panele düşmez, fotoğraf silinir; vatandaş başka bir fotoğraf seçer.
+        yol.unlink(missing_ok=True)
+        _uygunsuz_say()
+        log.info("Uygunsuz fotoğraf reddedildi (arıza tespit edilmedi)")
+        raise HTTPException(422, UYGUNSUZ_FOTO_MESAJI)
     try:
         a = moduller.aciliyet(aciklama, ana["sinif"] if ana else None)
     except Exception:
@@ -775,3 +792,14 @@ def foto_getir(dosya: str):
     if yol.parent != ayarlar.YUKLEME_KLASORU.resolve() or not yol.is_file():
         raise HTTPException(404, "Fotoğraf bulunamadı.")
     return FileResponse(yol)
+
+
+# ---------------- vatandaş uygulaması (karekod) ----------------
+# `npm run build:kamu` çıktısı (frontend/dist-kamu) varsa aynı sunucudan /uygulama/ altında yayınlanır.
+# Uygulama API'yi aynı adresten çağırır; tek bir tünel adresi (ör. cloudflared) karekod için yeter.
+if ayarlar.VATANDAS_UYGULAMA.is_dir():
+    app.mount("/uygulama", StaticFiles(directory=ayarlar.VATANDAS_UYGULAMA, html=True), name="uygulama")
+
+    @app.get("/", include_in_schema=False)
+    def kok():
+        return RedirectResponse("/uygulama/")

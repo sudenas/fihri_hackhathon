@@ -37,3 +37,9 @@ YZ_FILIGRAN = os.getenv("YZ_FILIGRAN", "1") == "1"
 CORS_ADRESLERI = [a.strip() for a in os.getenv("CORS_ADRESLERI", "http://localhost:5173,http://localhost,https://localhost,capacitor://localhost").split(",")]
 
 YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)
+
+# Fotoğrafta arıza bulunamazsa ihbar reddedilir (kaydedilmez, panele düşmez). "0" yapılırsa eski davranış:
+# ihbar "inceleme bekleyen" listesine düşer.
+UYGUNSUZ_FOTO_REDDET = os.getenv("UYGUNSUZ_FOTO_REDDET", "1") != "0"
+# Karekodla açılan vatandaş uygulaması (frontend: npm run build:kamu). Varsa /uygulama/ altında yayınlanır.
+VATANDAS_UYGULAMA = Path(os.getenv("VATANDAS_UYGULAMA", str(Path(__file__).resolve().parents[2] / "frontend" / "dist-kamu")))

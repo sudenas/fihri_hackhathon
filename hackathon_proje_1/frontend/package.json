@@ -11,7 +11,8 @@
     "kontrol": "python scripts/panel_kontrol.py",
     "build:android": "vite build --mode android --outDir dist-android",
     "android:apk": "npm run build:android && npx cap sync android && cd android && gradlew.bat assembleDebug",
-    "build:demo": "vite build --mode demo --outDir dist-demo --base ./"
+    "build:demo": "vite build --mode demo --outDir dist-demo --base ./",
+    "build:kamu": "vite build --mode kamu --outDir dist-kamu --base /uygulama/"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
