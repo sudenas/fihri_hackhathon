@@ -28,31 +28,33 @@ def kumeyi_coz(kume_id, cozum_notu=None):
         cur.execute("SELECT durum, cozulme_zamani FROM kumeler WHERE id = %s FOR UPDATE", (kume_id,))
         satir = cur.fetchone()
         if satir is None:
-            conn.close()
-            return None
-        zaten = satir[0] == "kapali"
-        cur.execute(
-            """
-            UPDATE kumeler SET durum = 'kapali',
-                   cozulme_zamani = COALESCE(cozulme_zamani, now()),
-                   cozum_notu = COALESCE(%s, cozum_notu),
-                   guncelleme_zamani = now()
-            WHERE id = %s
-            RETURNING cozulme_zamani, sinif, birim
-            """,
-            (cozum_notu or None, kume_id),
-        )
-        cozulme, sinif, birim = cur.fetchone()
-        cur.execute(
-            """
-            SELECT id, telefon FROM ihbarlar
-            WHERE kume_id = %s AND bildirim_izni AND telefon IS NOT NULL AND bildirim_gonderildi IS NULL
-            ORDER BY id
-            """,
-            (kume_id,),
-        )
-        bildirilecekler = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
+            bildirilecekler = None
+        else:
+            zaten = satir[0] == "kapali"
+            cur.execute(
+                """
+                UPDATE kumeler SET durum = 'kapali',
+                       cozulme_zamani = COALESCE(cozulme_zamani, now()),
+                       cozum_notu = COALESCE(%s, cozum_notu),
+                       guncelleme_zamani = now()
+                WHERE id = %s
+                RETURNING cozulme_zamani, sinif, birim
+                """,
+                (cozum_notu or None, kume_id),
+            )
+            cozulme, sinif, birim = cur.fetchone()
+            cur.execute(
+                """
+                SELECT id, telefon FROM ihbarlar
+                WHERE kume_id = %s AND bildirim_izni AND telefon IS NOT NULL AND bildirim_gonderildi IS NULL
+                ORDER BY id
+                """,
+                (kume_id,),
+            )
+            bildirilecekler = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
     conn.close()
+    if bildirilecekler is None:  # küme yok: bağlantı with bloğu bitince kapatılır (#19 düzeltmesi)
+        return None
     return {"kume_id": kume_id, "cozulme_zamani": cozulme.isoformat(), "zaten_kapaliydi": zaten,
             "sinif": sinif, "birim": birim, "bildirilecekler": bildirilecekler}
 

@@ -44,10 +44,10 @@ CREATE TABLE IF NOT EXISTS ihbarlar (
     celiski             BOOLEAN NOT NULL DEFAULT FALSE,
     celiski_aciklama    TEXT,                   -- Kişi 2: neden inceleme gerekli
     derinlik            JSONB,                  -- Kişi 1: {"goreli","z_skoru","seviye","tahmini_derinlik_cm","alan_m2","malzeme_kg"}
-    sahte_kontrol       JSONB,
+    sahte_kontrol       JSONB,                  -- Kişi 2: {"konum_dogrulama","exif_mesafe_m","foto_tarihi","eski_foto","tekrar_foto","foto_hash"}
     telefon             TEXT,                   -- isteğe bağlı; yalnızca bildirim_izni ile saklanır, panelde gösterilmez
     bildirim_izni       BOOLEAN NOT NULL DEFAULT FALSE,
-    bildirim_gonderildi TIMESTAMPTZ,                  -- Kişi 2: {"konum_dogrulama","exif_mesafe_m","foto_tarihi","eski_foto","tekrar_foto","foto_hash"}
+    bildirim_gonderildi TIMESTAMPTZ,            -- düzeltildi SMS'i gönderildiği an
     konum               GEOGRAPHY(Point, 4326) NOT NULL,
     olusturma_zamani    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
