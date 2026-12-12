@@ -94,7 +94,10 @@ def kaydet_ve_kumele(ihbar):
 
 
 def _ozet(k):
-    return {a: v for a, v in k.items() if a != "ihbarlar"}
+    d = {a: v for a, v in k.items() if a != "ihbarlar"}
+    n = sum(1 for i in k["ihbarlar"] if i.get("celiski"))
+    d["celiskili_ihbar_sayisi"], d["inceleme_gerekli"] = n, n > 0
+    return d
 
 
 def kumeleri_listele(birim=None):
