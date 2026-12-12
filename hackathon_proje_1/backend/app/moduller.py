@@ -42,6 +42,12 @@ try:
     except ImportError as e3:
         log.warning("gis/kamera.py yüklenemedi, kamera tekrar kontrolü SAHTE: %s", e3)
         ayni_kaynak_yakinda_var = sahte.ayni_kaynak_yakinda_var
+    try:  # haftalık analiz + kümeye girmeyen ihbarlar (gis/analiz.py)
+        from gis.analiz import analiz, kumelenmeyen_kaydet, kumelenmeyen_listele, kumelenmeyen_karar  # type: ignore
+    except ImportError as e4:
+        log.warning("gis/analiz.py yüklenemedi, analiz SAHTE: %s", e4)
+        analiz, kumelenmeyen_kaydet = sahte.analiz, sahte.kumelenmeyen_kaydet
+        kumelenmeyen_listele, kumelenmeyen_karar = sahte.kumelenmeyen_listele, sahte.kumelenmeyen_karar
 except ImportError as e:
     log.warning("gis/ yüklenemedi, SAHTE kümeleme kullanılıyor: %s", e)
     kaydet_ve_kumele = sahte.kaydet_ve_kumele
@@ -50,6 +56,8 @@ except ImportError as e:
     ZatenKapali, kumeyi_coz, yakin_cozulen = sahte.ZatenKapali, sahte.kumeyi_coz, sahte.yakin_cozulen
     sms_gonderildi, eski_telefonlari_sil = sahte.sms_gonderildi, sahte.eski_telefonlari_sil
     ayni_kaynak_yakinda_var = sahte.ayni_kaynak_yakinda_var
+    analiz, kumelenmeyen_kaydet = sahte.analiz, sahte.kumelenmeyen_kaydet
+    kumelenmeyen_listele, kumelenmeyen_karar = sahte.kumelenmeyen_listele, sahte.kumelenmeyen_karar
     baglan = None
     GIS_KAYNAK = "sahte"
 
@@ -105,12 +113,15 @@ def sahteye_gec(neden):
     """Veritabanı yoksa demo durmasın: kümeleme sahte modüle geçer."""
     global kaydet_ve_kumele, _kumeleri_listele, _kume_getir, yogun_bolgeler, kritik_noktalar, baglan, GIS_KAYNAK
     global ZatenKapali, kumeyi_coz, yakin_cozulen, sms_gonderildi, eski_telefonlari_sil, ayni_kaynak_yakinda_var
+    global analiz, kumelenmeyen_kaydet, kumelenmeyen_listele, kumelenmeyen_karar
     kaydet_ve_kumele = sahte.kaydet_ve_kumele
     _kumeleri_listele, _kume_getir = sahte.kumeleri_listele, sahte.kume_getir
     yogun_bolgeler, kritik_noktalar = sahte.yogun_bolgeler, sahte.kritik_noktalar
     ZatenKapali, kumeyi_coz, yakin_cozulen = sahte.ZatenKapali, sahte.kumeyi_coz, sahte.yakin_cozulen
     sms_gonderildi, eski_telefonlari_sil = sahte.sms_gonderildi, sahte.eski_telefonlari_sil
     ayni_kaynak_yakinda_var = sahte.ayni_kaynak_yakinda_var
+    analiz, kumelenmeyen_kaydet = sahte.analiz, sahte.kumelenmeyen_kaydet
+    kumelenmeyen_listele, kumelenmeyen_karar = sahte.kumelenmeyen_listele, sahte.kumelenmeyen_karar
     baglan = None
     GIS_KAYNAK = f"sahte ({neden})"
     log.warning("Kümeleme SAHTE modüle geçti: %s", neden)

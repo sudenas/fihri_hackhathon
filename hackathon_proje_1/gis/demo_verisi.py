@@ -148,6 +148,9 @@ DEMO = [
 def yukle():
     with baglan() as conn, conn.cursor() as cur:
         cur.execute("TRUNCATE ihbarlar, kumeler RESTART IDENTITY")
+        cur.execute("SELECT to_regclass('kumelenmeyen_ihbarlar')")
+        if cur.fetchone()[0]:  # 06_kumelenmeyen.sql uygulanmışsa elenen/incelenen ihbarlar da sıfırlanır
+            cur.execute("TRUNCATE kumelenmeyen_ihbarlar RESTART IDENTITY")
     conn.close()
 
     sonuclar = []
