@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS ihbarlar (
     sahte_kontrol       JSONB,
     telefon             TEXT,                   -- +905XXXXXXXXX; yalnızca bildirim_izni ile, SMS sonrası NULL; panelde gösterilmez
     bildirim_izni       BOOLEAN NOT NULL DEFAULT FALSE,
-    bildirim_gonderildi TIMESTAMPTZ,                  -- Kişi 2: {"konum_dogrulama","exif_mesafe_m","foto_tarihi","eski_foto","tekrar_foto","foto_hash"}
+    bildirim_gonderildi TIMESTAMPTZ,            -- düzeltildi SMS'i kuyruğa alındığı an (numara o an silinir)                  -- Kişi 2: {"konum_dogrulama","exif_mesafe_m","foto_tarihi","eski_foto","tekrar_foto","foto_hash"}
     konum               GEOGRAPHY(Point, 4326) NOT NULL,
     olusturma_zamani    TIMESTAMPTZ NOT NULL DEFAULT now()
 );

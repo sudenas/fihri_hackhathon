@@ -28,35 +28,40 @@ def kumeyi_coz(kume_id, notu=None):
 
     telefonlar: [{"ihbar_id", "telefon"}] izin vermiş ve henüz SMS almamış vatandaşlar.
     """
+    # Bağlantı with bloğunun İÇİNDE kapatılmaz: blok çıkışında commit kapalı bağlantıda 500 verir (#19, #22)
+    sonuc = None
     with baglan() as conn, conn.cursor() as cur:
         cur.execute("SELECT durum FROM kumeler WHERE id = %s FOR UPDATE", (kume_id,))
         satir = cur.fetchone()
-        if satir is None:
-            conn.close()
-            return None
-        if satir[0] == "kapali":
-            conn.close()
-            raise ZatenKapali(kume_id)
-        cur.execute(
-            """
-            UPDATE kumeler SET durum = 'kapali', cozulme_zamani = now(), cozum_notu = %s,
-                   guncelleme_zamani = now()
-            WHERE id = %s
-            RETURNING cozulme_zamani, sinif, birim
-            """,
-            (notu or None, kume_id),
-        )
-        cozulme, sinif, birim = cur.fetchone()
-        cur.execute(
-            """
-            SELECT id, telefon FROM ihbarlar
-            WHERE kume_id = %s AND bildirim_izni AND telefon IS NOT NULL AND bildirim_gonderildi IS NULL
-            ORDER BY id
-            """,
-            (kume_id,),
-        )
-        telefonlar = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
+        durum = satir[0] if satir else None
+        if durum == "acik":
+            sonuc = _kapat(cur, kume_id, notu)
     conn.close()
+    if durum == "kapali":
+        raise ZatenKapali(kume_id)
+    return sonuc  # küme yoksa None
+
+
+def _kapat(cur, kume_id, notu):
+    cur.execute(
+        """
+        UPDATE kumeler SET durum = 'kapali', cozulme_zamani = now(), cozum_notu = %s,
+               guncelleme_zamani = now()
+        WHERE id = %s
+        RETURNING cozulme_zamani, sinif, birim
+        """,
+        (notu or None, kume_id),
+    )
+    cozulme, sinif, birim = cur.fetchone()
+    cur.execute(
+        """
+        SELECT id, telefon FROM ihbarlar
+        WHERE kume_id = %s AND bildirim_izni AND telefon IS NOT NULL AND bildirim_gonderildi IS NULL
+        ORDER BY id
+        """,
+        (kume_id,),
+    )
+    telefonlar = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
     return {"kume_id": kume_id, "cozulme_zamani": cozulme.isoformat(), "sinif": sinif, "birim": birim,
             "telefonlar": telefonlar}
 
