@@ -18,3 +18,4 @@ runs/
 .env
 kaggle.json
 backend/yuklemeler/
+.pytest_cache/
