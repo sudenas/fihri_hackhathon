@@ -8,7 +8,7 @@ Kullanım:
   python birlestir_yolo.py --raw ../data/raw --out ../data/processed/birlesik --config ../configs/sources.yaml
 """
 import argparse, hashlib, json, random, re
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
