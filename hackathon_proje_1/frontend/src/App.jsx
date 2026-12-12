@@ -1,31 +1,42 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getKume, getKumeler, getYogunBolgeler, getKritikNoktalar, mockSifirla, panelAnahtariKaydet, YetkiHatasi, MOCK, API_URL,
+  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, mockSifirla, panelAnahtariKaydet,
+  YetkiHatasi, MOCK, API_URL,
 } from './api';
 import { BIRIMLER, SEVIYE_RENK } from './sabitler';
 import OncelikHaritasi from './components/OncelikHaritasi';
 import IsListesi from './components/IsListesi';
 import IsEmriKarti from './components/IsEmriKarti';
+import IncelemeListesi from './components/IncelemeListesi';
+import IncelemeKarti from './components/IncelemeKarti';
 import BildirimUyarisi from './components/BildirimUyarisi';
 import HataSiniri from './components/HataSiniri';
 import KurumLogosu from './components/KurumLogosu';
 import { KURUM } from './kurum';
 
 const YENILEME_MS = 5000;
+const INCELEME_UYARI_ESIGI = 11; // aciliyet bu ve üstündeyse yeni inceleme ihbarı için uyarı
 
 export default function App() {
   const [birim, setBirim] = useState(BIRIMLER[1].ad);
+  const [gorunum, setGorunum] = useState('kumeler'); // 'kumeler' | 'inceleme'
   const [tumKumeler, setTumKumeler] = useState([]);
+  const [inceleme, setInceleme] = useState([]);
+  const [incelemeVar, setIncelemeVar] = useState(true); // backend /panel/inceleme destekliyor mu
+  const [incelemeHata, setIncelemeHata] = useState('');
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState('');
   const [seciliId, setSeciliId] = useState(null);
+  const [seciliIhbarId, setSeciliIhbarId] = useState(null);
   const [detay, setDetay] = useState(null);
-  const [uyari, setUyari] = useState(null);
+  const [uyari, setUyari] = useState(null);           // küme uyarısı
+  const [incelemeUyari, setIncelemeUyari] = useState(null);
   const [sonGuncelleme, setSonGuncelleme] = useState(null);
   const [anahtarGerekli, setAnahtarGerekli] = useState(false);
   const [anahtarGirdi, setAnahtarGirdi] = useState('');
-  const bilinen = useRef(null); // kume_id -> bildirim_sayisi (yeni ihbarı yakalamak için)
+  const bilinen = useRef(null);          // kume_id -> bildirim_sayisi (yeni ihbarı yakalamak için)
+  const bilinenInceleme = useRef(null);  // ihbar_id kümesi
 
   // Tüm kümeleri düzenli aralıkla çek; birim filtresi istemcide yapılır,
   // böylece başka birimin sekmesindeyken gelen acil ihbar da kaçmaz.
@@ -46,8 +57,26 @@ export default function App() {
     } catch (e) {
       setHata(e.message);
       if (e instanceof YetkiHatasi) setAnahtarGerekli(true);
-    } finally {
       setYukleniyor(false);
+      return;
+    }
+    setYukleniyor(false);
+
+    // İnceleme listesi ayrı: hata verirse küme paneli etkilenmez.
+    try {
+      const l = await getInceleme();
+      const once = bilinenInceleme.current;
+      if (once) {
+        const yeniAcil = l.find((i) => !once.has(i.ihbar_id) && (i.aciliyet?.aciliyet_puani ?? 0) >= INCELEME_UYARI_ESIGI);
+        if (yeniAcil) setIncelemeUyari(yeniAcil);
+      }
+      bilinenInceleme.current = new Set(l.map((i) => i.ihbar_id));
+      setInceleme(l);
+      setIncelemeVar(true);
+      setIncelemeHata('');
+    } catch (e) {
+      if (/404/.test(e.message)) setIncelemeVar(false); // eski backend: sekmeyi gizle
+      else setIncelemeHata(e.message);
     }
   }, []);
 
@@ -86,24 +115,41 @@ export default function App() {
     return () => { iptal = true; };
   }, [seciliId, seciliSayi]);
 
+  const seciliIhbar = inceleme.find((i) => i.ihbar_id === seciliIhbarId) || null;
+
   function sekmeDegistir(ad) {
+    setGorunum('kumeler');
     setBirim(ad);
+    setSeciliId(null);
+  }
+  function incelemeyeGec() {
+    setGorunum('inceleme');
     setSeciliId(null);
   }
 
   const uyariyiKapat = useCallback(() => setUyari(null), []);
+  const incelemeUyariKapat = useCallback(() => setIncelemeUyari(null), []);
 
   function uyariyiAc() {
     if (!uyari) return;
+    setGorunum('kumeler');
     if (birim && uyari.birim !== birim) setBirim(uyari.birim);
     setSeciliId(uyari.kume_id);
     setUyari(null);
+  }
+  function incelemeUyariAc() {
+    if (!incelemeUyari) return;
+    setGorunum('inceleme');
+    setSeciliIhbarId(incelemeUyari.ihbar_id);
+    setIncelemeUyari(null);
   }
 
   function sahteVeriyiSifirla() {
     mockSifirla();
     bilinen.current = null;
+    bilinenInceleme.current = null;
     setSeciliId(null);
+    setSeciliIhbarId(null);
     yenile();
   }
 
@@ -112,6 +158,8 @@ export default function App() {
     kumeler.forEach((k) => { s[k.oncelik_seviyesi] = (s[k.oncelik_seviyesi] || 0) + 1; });
     return s;
   }, [kumeler]);
+
+  const incelemeModu = gorunum === 'inceleme';
 
   return (
     <div className="uygulama">
@@ -132,10 +180,17 @@ export default function App() {
         </div>
         <nav className="sekmeler">
           {BIRIMLER.map((b) => (
-            <button key={b.ad} className={b.ad === birim ? 'aktif' : ''} onClick={() => sekmeDegistir(b.ad)}>
+            <button key={b.ad} className={!incelemeModu && b.ad === birim ? 'aktif' : ''} onClick={() => sekmeDegistir(b.ad)}>
               {b.etiket}
             </button>
           ))}
+          {incelemeVar && (
+            <button className={`inceleme-sekme ${incelemeModu ? 'aktif' : ''}`} onClick={incelemeyeGec}
+              title="Fotoğrafta arıza tespit edilemeyen ya da kaydedilemeyen ihbarlar">
+              İnceleme bekleyen
+              {inceleme.length > 0 && <span className="sayi-rozet">{inceleme.length}</span>}
+            </button>
+          )}
         </nav>
         {anahtarGerekli && (
           <form
@@ -156,30 +211,55 @@ export default function App() {
       </header>
 
       <BildirimUyarisi kume={uyari} onKapat={uyariyiKapat} onAc={uyariyiAc} />
+      {!uyari && <BildirimUyarisi ihbar={incelemeUyari} onKapat={incelemeUyariKapat} onAc={incelemeUyariAc} />}
 
       <main className="govde">
         <aside className="sol">
-          <div className="ozet">
-            {Object.entries(sayac).map(([p, n]) => (
-              <div key={p} style={{ borderColor: SEVIYE_RENK[p] }}>
-                <b>{n}</b><span>{p}</span>
+          {incelemeModu ? (
+            <>
+              <div className="liste-baslik inceleme-baslik">
+                İnceleme bekleyen · {inceleme.length} ihbar
+                <small>Fotoğrafta arıza tespit edilemedi ya da kayıt hatası</small>
               </div>
-            ))}
-          </div>
-          <div className="liste-baslik">İş listesi · öncelik sırası</div>
-          <HataSiniri ad="İş listesi" anahtar={sonGuncelleme?.getTime()}>
-            <IsListesi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} yukleniyor={yukleniyor} hata={hata} />
-          </HataSiniri>
+              <HataSiniri ad="İnceleme listesi" anahtar={sonGuncelleme?.getTime()}>
+                <IncelemeListesi liste={inceleme} seciliId={seciliIhbarId} onSec={setSeciliIhbarId} hata={incelemeHata} />
+              </HataSiniri>
+            </>
+          ) : (
+            <>
+              <div className="ozet">
+                {Object.entries(sayac).map(([p, n]) => (
+                  <div key={p} style={{ borderColor: SEVIYE_RENK[p] }}>
+                    <b>{n}</b><span>{p}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="liste-baslik">İş listesi · öncelik sırası</div>
+              <HataSiniri ad="İş listesi" anahtar={sonGuncelleme?.getTime()}>
+                <IsListesi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} yukleniyor={yukleniyor} hata={hata} />
+              </HataSiniri>
+            </>
+          )}
         </aside>
 
         <HataSiniri ad="Harita" anahtar={sonGuncelleme?.getTime()}>
           <OncelikHaritasi
-            kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} sekme={birim}
-            bolgeler={bolgeler} kritikNoktalar={kritikNoktalar}
+            kumeler={incelemeModu ? tumKumeler : kumeler} seciliId={incelemeModu ? null : seciliId} onSec={setSeciliId}
+            sekme={incelemeModu ? 'inceleme' : birim}
+            bolgeler={incelemeModu ? null : bolgeler} kritikNoktalar={kritikNoktalar}
+            inceleme={incelemeModu ? inceleme : null} seciliIhbarId={seciliIhbarId} onIhbarSec={setSeciliIhbarId}
           />
         </HataSiniri>
 
-        {detay && (
+        {incelemeModu ? (
+          seciliIhbar && (
+            <aside className="sag">
+              <HataSiniri ad="İnceleme kartı" anahtar={seciliIhbar.ihbar_id}>
+                <IncelemeKarti ihbar={seciliIhbar} onKapat={() => setSeciliIhbarId(null)} />
+              </HataSiniri>
+            </aside>
+          )
+        ) : detay && (
           <aside className="sag">
             <HataSiniri ad="İş emri kartı" anahtar={detay.kume_id}>
               <IsEmriKarti kume={detay} onKapat={() => setSeciliId(null)} />

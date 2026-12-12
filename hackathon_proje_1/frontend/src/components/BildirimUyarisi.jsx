@@ -1,15 +1,30 @@
 import { useEffect } from 'react';
 import { sinifAdi } from '../sabitler';
 
-// bildirim_gonder: true gelen ihbarda ekranın üstünde kırmızı uyarı.
-export default function BildirimUyarisi({ kume, onAc, onKapat }) {
+// Ekranın üstünde uyarı:
+//  - kume: bildirim_gonder: true gelen küme (kırmızı)
+//  - ihbar: aciliyeti yüksek ama kümeye düşmemiş, inceleme bekleyen ihbar (lacivert)
+export default function BildirimUyarisi({ kume, ihbar, onAc, onKapat }) {
+  const var_ = kume || ihbar;
   useEffect(() => {
-    if (!kume) return;
+    if (!var_) return;
     const t = setTimeout(onKapat, 15000);
     return () => clearTimeout(t);
-  }, [kume, onKapat]);
+  }, [var_, onKapat]);
 
-  if (!kume) return null;
+  if (!var_) return null;
+  if (ihbar) {
+    return (
+      <div className="bildirim inceleme" role="alert">
+        <span className="bildirim-ikon">📝</span>
+        <div onClick={onAc} className="bildirim-metin">
+          <b>İnceleme bekliyor · aciliyet {ihbar.aciliyet?.aciliyet_puani ?? 0}/15</b>
+          <span>“{(ihbar.aciklama || '').slice(0, 80)}” · fotoğrafta arıza tespit edilemedi. Görmek için tıklayın.</span>
+        </div>
+        <button className="kapat" onClick={onKapat} aria-label="Kapat">×</button>
+      </div>
+    );
+  }
   return (
     <div className="bildirim" role="alert">
       <span className="bildirim-ikon">🚨</span>

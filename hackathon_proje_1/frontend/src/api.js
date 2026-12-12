@@ -95,6 +95,7 @@ export function kumeDuzelt(k) {
       tadilat_talimati: temsilci.tadilat_talimati || k.tadilat_talimati, derinlik: temsilci.derinlik || k.derinlik }]
     : (k.tespitler || (k.derinlik || k.tadilat_talimati ? [{ sinif, tadilat_talimati: k.tadilat_talimati, derinlik: k.derinlik }] : []));
 
+  const supheliIhbar = ihbarlar.filter((i) => supheliMi(i.sahte_kontrol)).length;
   const riskler = [...new Set(ihbarlar.flatMap((i) => i.risk_ifadeleri || []))];
   const celiskili = ihbarlar.filter((i) => i.celiski);
   // Backend (moduller.py) listede de verir: celiskili_ihbar_sayisi, inceleme_gerekli
@@ -134,6 +135,7 @@ export function kumeDuzelt(k) {
     },
     celiskili_ihbar_sayisi: celiskiSayisi,
     inceleme_gerekli: inceleme,
+    supheli_ihbar_sayisi: supheliIhbar,
     aciklama: k.aciklama || [...ihbarlar].reverse().find((i) => i.aciklama)?.aciklama,
     ihbarlar,
     son_bildirim: k.guncelleme_zamani || k.son_bildirim,
@@ -173,6 +175,39 @@ export async function getKume(id) {
   return kumeDuzelt(await (await istek(`/panel/kume/${id}`, {}, true)).json());
 }
 
+/** GET /panel/inceleme : kümeye düşmeyen ihbarlar (fotoğrafta tespit yok ya da kayıt hatası), en yeni önce. */
+export async function getInceleme() {
+  const v = MOCK ? mockIncelemeOku() : await (await istek('/panel/inceleme', {}, true)).json();
+  if (!Array.isArray(v)) throw new Error('GET /panel/inceleme dizi döndürmedi');
+  return v.map((i) => ({
+    ...i,
+    enlem: sayi(i.enlem, NaN),
+    boylam: sayi(i.boylam, NaN),
+    aciliyet: i.aciliyet || {},
+  })).sort((a, b) => String(b.zaman).localeCompare(String(a.zaman)));
+}
+
+/**
+ * nlp/sahte_ihbar.py > kontrol çıktısından panel rozetleri.
+ * EXIF yoksa ("dogrulanamadi") ihbar cezalandırılmaz: yalnızca soluk bilgi rozeti.
+ */
+export function sahteRozetleri(sk) {
+  if (!sk) return [];
+  const r = [];
+  if (sk.konum_dogrulama === 'uyumsuz') {
+    r.push({ tur: 'uyari', metin: `📍 Konum uyumsuz${sk.exif_mesafe_m != null ? ` (${Math.round(sk.exif_mesafe_m)} m)` : ''}`,
+      aciklama: 'Fotoğrafın EXIF konumu ile gönderilen konum farklı.' });
+  } else if (sk.konum_dogrulama === 'uyumlu') {
+    r.push({ tur: 'iyi', metin: '📍 Konum doğrulandı', aciklama: 'Fotoğrafın EXIF konumu gönderilen konumla uyumlu.' });
+  } else if (sk.konum_dogrulama === 'dogrulanamadi') {
+    r.push({ tur: 'bilgi', metin: '📍 Konum doğrulanamadı', aciklama: 'Fotoğrafta EXIF konumu yok (WhatsApp vb. siler). Ceza değil, bilgi.' });
+  }
+  if (sk.tekrar_foto) r.push({ tur: 'uyari', metin: '🔁 Aynı fotoğraf daha önce gönderildi', aciklama: 'Algısal özet (dHash) önceki bir ihbarla eşleşti.' });
+  if (sk.eski_foto) r.push({ tur: 'uyari', metin: `🕓 Eski fotoğraf${sk.foto_tarihi ? ` (${String(sk.foto_tarihi).slice(0, 10).replaceAll(':', '.')})` : ''}`, aciklama: 'Fotoğrafın çekim tarihi eski.' });
+  return r;
+}
+export const supheliMi = (sk) => Boolean(sk && (sk.konum_dogrulama === 'uyumsuz' || sk.tekrar_foto || sk.eski_foto));
+
 /** Harita katmanları: yoğun arıza bölgeleri (gis/yogun_bolgeler.py, DBSCAN) ve kritik noktalar (OSM). GeoJSON. */
 const BOS_GEOJSON = { type: 'FeatureCollection', features: [] };
 export async function getYogunBolgeler(birim = '') {
@@ -203,7 +238,7 @@ export async function postIhbar({ foto, aciklama, enlem, boylam }) {
 /* ---------------- Sahte (mock) backend ----------------
    Veri gis/sorgular.py > kume_detay() şeklinde localStorage'da tutulur; vatandaş sekmesinden
    gönderilen ihbar aynı tarayıcıdaki panel sekmesinde de görünür (demo için). */
-const ANAHTAR = 'fihri_mock_kumeler_v3';
+const ANAHTAR = 'fihri_mock_kumeler_v4';
 
 function mockOku() {
   try {
@@ -250,7 +285,29 @@ function mockYogunBolgeler(birim) {
   }
   return { type: 'FeatureCollection', features: bolgeler };
 }
-export function mockSifirla() { localStorage.removeItem(ANAHTAR); }
+export function mockSifirla() { localStorage.removeItem(ANAHTAR); localStorage.removeItem(INCELEME_ANAHTARI); }
+
+// Sahte inceleme listesi (GET /panel/inceleme şekli)
+const INCELEME_ANAHTARI = 'fihri_mock_inceleme_v1';
+const dakikaOnce = (d) => new Date(Date.now() - d * 60e3).toISOString();
+function mockIncelemeOku() {
+  try {
+    const s = localStorage.getItem(INCELEME_ANAHTARI);
+    if (s) return JSON.parse(s);
+  } catch { /* boş */ }
+  return [
+    { ihbar_id: 'b41c9e2a7d10', zaman: dakikaOnce(25), enlem: 41.20710, boylam: 32.62180,
+      aciklama: 'Borudan su fışkırıyor, yol göle döndü', foto_url: '/mock/su.svg', inceleme_nedeni: 'tespit_yok',
+      aciliyet: { aciliyet_puani: 12, seviye: 'yuksek', risk_ifadeleri: ['su fışkırıyor'], celiski: true,
+        celiski_aciklama: 'Açıklama su arızası bildiriyor ama fotoğrafta arıza tespit edilmedi. İnceleme gerekli.' },
+      sahte_kontrol: { konum_dogrulama: 'uyumlu', exif_mesafe_m: 18.4, foto_tarihi: null, eski_foto: false, tekrar_foto: false } },
+    { ihbar_id: '7f02d1c88e3b', zaman: dakikaOnce(70), enlem: 41.19930, boylam: 32.63010,
+      aciklama: 'Burada bir sorun var', foto_url: '/mock/kaldirim.svg', inceleme_nedeni: 'tespit_yok',
+      aciliyet: { aciliyet_puani: 0, seviye: 'dusuk', risk_ifadeleri: [], celiski: false, celiski_aciklama: '' },
+      sahte_kontrol: { konum_dogrulama: 'uyumsuz', exif_mesafe_m: 2350, foto_tarihi: '2025:06:14 10:22:05', eski_foto: true, tekrar_foto: true } },
+  ];
+}
+const mockIncelemeYaz = (l) => localStorage.setItem(INCELEME_ANAHTARI, JSON.stringify(l));
 
 // Fotoğrafı küçültüp data URL yapar (blob URL başka sekmede açılmaz).
 async function kucukFoto(dosya, enFazla = 800) {
@@ -277,7 +334,8 @@ function tahminSinif(metin) {
   if (/kaldırım|tabela/.test(t)) return 'kaldirim_tabela_hasari';
   if (/derin|çök|battı/.test(t)) return 'cukur_derin_cokme';
   if (/küçük|hafif/.test(t)) return 'cukur_yuzeysel';
-  return 'cukur_orta';
+  if (/çukur|asfalt|yol|göçük/.test(t)) return 'cukur_orta';
+  return null; // ipucu yok: gerçek backend'deki "fotoğrafta tespit yok" durumu gibi inceleme listesine düşer
 }
 function metreFark(a, b) {
   const R = 6371000, r = Math.PI / 180;
@@ -296,11 +354,24 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
   const risk = Object.keys(RISK).filter((k) => t.includes(k));
   const ap = Math.min(15, risk.reduce((s, k) => s + RISK[k], 0));
   const simdi = new Date().toISOString();
+  const ihbarNo = Math.random().toString(16).slice(2, 14);
+  // Tarayıcıda küçültülen fotoğrafın EXIF'i yok: gerçek backend'de de bu durumda "dogrulanamadi" döner.
+  const sahteKontrol = { konum_dogrulama: 'dogrulanamadi', exif_mesafe_m: null, foto_tarihi: null, eski_foto: false, tekrar_foto: false };
+
+  if (!sinif) {
+    const l = mockIncelemeOku();
+    l.unshift({ ihbar_id: ihbarNo, zaman: simdi, enlem, boylam, aciklama, foto_url: url, inceleme_nedeni: 'tespit_yok',
+      aciliyet: { aciliyet_puani: ap, seviye: ap >= 11 ? 'yuksek' : ap >= 6 ? 'orta' : 'dusuk', risk_ifadeleri: risk, celiski: false, celiski_aciklama: '' },
+      sahte_kontrol: sahteKontrol });
+    mockIncelemeYaz(l);
+    return { ihbar_no: ihbarNo, durum: 'inceleme',
+      mesaj: 'İhbarınız alındı. Fotoğrafta arıza otomatik tespit edilemedi; ekiplerimiz elle inceleyecek.' };
+  }
   const ihbar = {
     id: Date.now() % 1e6, foto_yolu: url, aciklama, sinif, guven: 0.78,
     bbox: [w * 0.3, h * 0.45, w * 0.7, h * 0.8].map(Math.round), alan_orani: 0.14,
     tadilat_talimati: TALIMAT[sinif] || null, hasar_siddeti_puani: SIDDET[sinif], aciliyet_puani: ap,
-    risk_ifadeleri: risk, celiski: false, enlem, boylam, olusturma_zamani: simdi,
+    risk_ifadeleri: risk, celiski: false, enlem, boylam, olusturma_zamani: simdi, sahte_kontrol: sahteKontrol,
     ...(kategori === 'cukur' && { derinlik: { goreli: 0.55, z_skoru: 3.3, seviye: 'orta', tahmini_derinlik_cm: 6, alan_m2: 0.5, malzeme_kg: 79 } }),
   };
   let k = liste.find((x) => x.kategori === kategori && x.durum === 'acik' && metreFark(x, ihbar) <= 15);
@@ -329,7 +400,7 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
   k.oncelik_seviyesi = seviyeHesapla(k.oncelik_skoru);
   mockYaz(liste);
   return {
-    ihbar_no: Math.random().toString(16).slice(2, 14), durum: 'iletildi',
+    ihbar_no: ihbarNo, durum: 'iletildi',
     kategori: KATEGORI_ADI[kategori], birim: k.birim,
     mesaj: `İhbarınız alındı ve ${k.birim}'ne iletildi. Teşekkür ederiz.`,
   };
