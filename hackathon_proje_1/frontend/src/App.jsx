@@ -1,63 +1,87 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getKume, getKumeler, MOCK, API_URL } from './api';
+// Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getKume, getKumeler, mockSifirla, MOCK, API_URL } from './api';
 import { BIRIMLER, SEVIYE_RENK } from './sabitler';
 import OncelikHaritasi from './components/OncelikHaritasi';
 import IsListesi from './components/IsListesi';
 import IsEmriKarti from './components/IsEmriKarti';
-import IhbarFormu from './components/IhbarFormu';
 import BildirimUyarisi from './components/BildirimUyarisi';
 
-const VARSAYILAN_MERKEZ = [40.9905, 29.029];
+const YENILEME_MS = 5000;
 
 export default function App() {
   const [birim, setBirim] = useState(BIRIMLER[1].ad);
-  const [kumeler, setKumeler] = useState([]);
-  const [yukleniyor, setYukleniyor] = useState(false);
+  const [tumKumeler, setTumKumeler] = useState([]);
+  const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState('');
   const [seciliId, setSeciliId] = useState(null);
   const [detay, setDetay] = useState(null);
-  const [formAcik, setFormAcik] = useState(false);
   const [uyari, setUyari] = useState(null);
+  const [sonGuncelleme, setSonGuncelleme] = useState(null);
+  const bilinen = useRef(null); // kume_id -> bildirim_sayisi (yeni ihbarı yakalamak için)
 
+  // Tüm kümeleri düzenli aralıkla çek; birim filtresi istemcide yapılır,
+  // böylece başka birimin sekmesindeyken gelen acil ihbar da kaçmaz.
   const yenile = useCallback(async () => {
-    setYukleniyor(true);
     try {
-      setKumeler(await getKumeler(birim));
+      const liste = await getKumeler();
+      const onceki = bilinen.current;
+      if (onceki) {
+        const degisen = liste.filter((k) => (onceki.get(k.kume_id) ?? 0) < k.bildirim_sayisi);
+        const acil = degisen.filter((k) => k.bildirim_gonder).sort((a, b) => b.oncelik_skoru - a.oncelik_skoru)[0];
+        if (acil) setUyari(acil);
+      }
+      bilinen.current = new Map(liste.map((k) => [k.kume_id, k.bildirim_sayisi]));
+      setTumKumeler(liste);
+      setSonGuncelleme(new Date());
       setHata('');
     } catch (e) {
       setHata(e.message);
     } finally {
       setYukleniyor(false);
     }
-  }, [birim]);
+  }, []);
 
-  useEffect(() => { yenile(); }, [yenile]);
+  useEffect(() => {
+    yenile();
+    const t = setInterval(yenile, YENILEME_MS);
+    return () => clearInterval(t);
+  }, [yenile]);
 
-  // Seçili kümenin iş emri kartını GET /kume/{id} ile getir.
+  const kumeler = useMemo(
+    () => tumKumeler.filter((k) => !birim || k.birim === birim),
+    [tumKumeler, birim],
+  );
+
+  // Seçili kümenin iş emri kartı (GET /kume/{id}); bildirim sayısı değişince yeniden çekilir.
+  const seciliSayi = tumKumeler.find((k) => k.kume_id === seciliId)?.bildirim_sayisi;
   useEffect(() => {
     if (seciliId == null) { setDetay(null); return; }
     let iptal = false;
     getKume(seciliId).then((d) => !iptal && setDetay(d)).catch((e) => !iptal && setHata(e.message));
     return () => { iptal = true; };
-  }, [seciliId, kumeler]);
+  }, [seciliId, seciliSayi]);
 
   function sekmeDegistir(ad) {
     setBirim(ad);
     setSeciliId(null);
   }
 
-  function ihbarSonucu(kume) {
-    yenile();
-    if (kume.bildirim_gonder) setUyari(kume);
-  }
-
   const uyariyiKapat = useCallback(() => setUyari(null), []);
 
-  const merkez = useMemo(() => {
-    if (!kumeler.length) return VARSAYILAN_MERKEZ;
-    const n = kumeler.length;
-    return [kumeler.reduce((s, k) => s + k.enlem, 0) / n, kumeler.reduce((s, k) => s + k.boylam, 0) / n];
-  }, [kumeler]);
+  function uyariyiAc() {
+    if (!uyari) return;
+    if (birim && uyari.birim !== birim) setBirim(uyari.birim);
+    setSeciliId(uyari.kume_id);
+    setUyari(null);
+  }
+
+  function sahteVeriyiSifirla() {
+    mockSifirla();
+    bilinen.current = null;
+    setSeciliId(null);
+    yenile();
+  }
 
   const sayac = useMemo(() => {
     const s = { P1: 0, P2: 0, P3: 0 };
@@ -70,9 +94,13 @@ export default function App() {
       <header className="ust">
         <div className="logo">
           <b>Altyapı Arıza Paneli</b>
-          <span className={`mod ${MOCK ? 'sahte' : 'canli'}`} title={MOCK ? 'Sahte veri' : API_URL}>
-            {MOCK ? 'SAHTE VERİ' : 'CANLI'}
-          </span>
+          {MOCK ? (
+            <button className="mod sahte" onClick={sahteVeriyiSifirla} title="Tıkla: sahte veriyi başa döndür">
+              SAHTE VERİ ↺
+            </button>
+          ) : (
+            <span className="mod canli" title={API_URL}>CANLI</span>
+          )}
         </div>
         <nav className="sekmeler">
           {BIRIMLER.map((b) => (
@@ -81,14 +109,13 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <button className="birincil" onClick={() => setFormAcik(true)}>+ Yeni ihbar</button>
+        <div className="guncelleme" title={`Her ${YENILEME_MS / 1000} sn yenilenir`}>
+          <i className={hata ? 'kopuk' : 'bagli'} />
+          {sonGuncelleme ? `Güncellendi ${sonGuncelleme.toLocaleTimeString('tr-TR')}` : 'Bağlanıyor…'}
+        </div>
       </header>
 
-      <BildirimUyarisi
-        kume={uyari}
-        onKapat={uyariyiKapat}
-        onAc={() => { setBirim(''); setSeciliId(uyari.kume_id); setUyari(null); }}
-      />
+      <BildirimUyarisi kume={uyari} onKapat={uyariyiKapat} onAc={uyariyiAc} />
 
       <main className="govde">
         <aside className="sol">
@@ -111,8 +138,6 @@ export default function App() {
           </aside>
         )}
       </main>
-
-      {formAcik && <IhbarFormu merkez={merkez} onKapat={() => setFormAcik(false)} onSonuc={ihbarSonucu} />}
     </div>
   );
 }

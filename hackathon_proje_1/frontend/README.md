@@ -14,14 +14,26 @@ npm run dev               # http://localhost:5173
 | `VITE_API_URL` | FastAPI adresi (varsayılan `http://localhost:8000`) |
 | `VITE_USE_MOCK` | `true`: sahte veri, backend gerekmez · `false`: gerçek backend |
 
-Backend'e geçiş yalnızca `VITE_USE_MOCK=false` yapmaktır. Backend'de CORS `http://localhost:5173` için açık olmalı.
+| `VITE_HARITA_MERKEZI` | Vatandaş haritasının açılış noktası, `enlem,boylam` (demo ilçesi) |
 
-## Ekranlar
+Backend'e geçiş yalnızca `VITE_USE_MOCK=false` yapmaktır. Backend'de CORS `http://localhost:5173` için açık olmalı.
+Panel tüm kümeleri `GET /kumeler` (birim parametresi olmadan) ile çeker ve sekmeye göre kendisi süzer; backend'de `birim` parametresi isteğe bağlı olmalı.
+Telefondan denemek için: `npm run dev -- --host`, telefonda `http://<bilgisayar-IP>:5173/vatandas`. Telefon konumu (GPS) yalnızca HTTPS ya da localhost üzerinde çalışır; aksi halde konum haritadan seçilir.
+
+## İki ayrı uygulama
+| Adres | Kim kullanır | Ne yapar |
+|---|---|---|
+| `http://localhost:5173/vatandas` | Vatandaş (telefon) | Fotoğraf + açıklama + konum → `POST /ihbar`. Sonuçta yalnızca takip no, tespit edilen sorun, yönlendirilen birim ve kaç kişinin bildirdiği görünür; öncelik skoru ve iç uyarılar gösterilmez. |
+| `http://localhost:5173/` | Belediye çalışanı | Yalnızca takip eder, ihbar eklemez. |
+
+**Belediye paneli:**
 - Birim sekmeleri (Tümü / Fen İşleri / Su İdaresi / Elektrik), öncelik skoruna göre sıralı iş listesi
 - Öncelik haritası: P1 kırmızı, P2 turuncu, P3 sarı; daire büyüklüğü = bildirim sayısı
 - İş emri kartı: fotoğraf + tespit kutusu, bildirim sayısı, skor dökümü, talimat, derinlik/malzeme, kök neden ve çelişki uyarıları
-- İhbar formu: fotoğraf + açıklama + haritadan konum → `POST /ihbar`, sonuç kartı anında
-- `bildirim_gonder: true` gelen ihbarda kırmızı uyarı
+- Her 5 sn'de `GET /kumeler` ile yenilenir; yeni gelen ya da bildirim sayısı artan bir kümede `bildirim_gonder: true` ise kırmızı uyarı çıkar (başka birimin sekmesindeyken de)
+
+**Demo:** Telefonda (ya da ikinci sekmede) `/vatandas`, projektörde panel. Vatandaş ihbarı gönderir, birkaç saniye içinde panelde uyarı belirir.
+Sahte modda veri tarayıcının localStorage'ında tutulur; iki sekme aynı tarayıcıda olmalı. Paneldeki **SAHTE VERİ ↺** düğmesi veriyi başa döndürür.
 
 ## Backend'den beklenen JSON
 Tüm çağrılar `src/api.js` içinde. Örnek veri: `src/mock/kumeler.json`.

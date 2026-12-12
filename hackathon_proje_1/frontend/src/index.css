@@ -30,7 +30,11 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 }
 .logo { display: flex; align-items: center; gap: 10px; font-size: 16px; }
 .mod { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; letter-spacing: .5px; }
-.mod.sahte { background: #fff3cd; color: #8a6d00; }
+.mod.sahte { background: #fff3cd; color: #8a6d00; border: 0; }
+.guncelleme { display: flex; align-items: center; gap: 6px; color: var(--soluk); font-size: 12px; }
+.guncelleme i { width: 8px; height: 8px; border-radius: 50%; }
+.guncelleme i.bagli { background: #2e7d32; }
+.guncelleme i.kopuk { background: #c62828; }
 .mod.canli { background: #d1f2dc; color: #1b6e3a; }
 .sekmeler { display: flex; gap: 4px; flex: 1; }
 .sekmeler button { border: 0; background: none; border-radius: 6px; color: var(--soluk); font-weight: 500; }
@@ -113,23 +117,6 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 .bildirim-ikon { font-size: 26px; }
 .bildirim-metin { display: flex; flex-direction: column; cursor: pointer; }
 .bildirim .kapat { color: #fff; }
-
-/* Modal / ihbar formu */
-.modal-arka { position: fixed; inset: 0; background: rgba(15,23,32,.45); z-index: 1500; display: flex; align-items: center; justify-content: center; }
-.modal { background: var(--yuzey); border-radius: 12px; width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; }
-.modal-ust { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 0; }
-.modal-ust h2 { margin: 0; font-size: 18px; }
-.ihbar-form { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
-.foto-sec {
-  border: 2px dashed var(--cizgi); border-radius: 10px; min-height: 140px; display: flex;
-  align-items: center; justify-content: center; cursor: pointer; overflow: hidden; color: var(--soluk); font-weight: 600;
-}
-.foto-sec img { max-height: 220px; max-width: 100%; }
-textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--cizgi); border-radius: 8px; resize: vertical; }
-.konum-satir { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--soluk); }
-.mini-harita { height: 220px; border-radius: 8px; cursor: crosshair; }
-.form-butonlar { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
-.ihbar-form .form-butonlar { padding: 0; }
 
 /* Dar ekran: kart haritanın üstüne biner */
 @media (max-width: 1150px) {

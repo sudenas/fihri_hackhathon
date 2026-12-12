@@ -4,6 +4,7 @@ import ornekKumeler from './mock/kumeler.json';
 
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 export const MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+export const HARITA_MERKEZI = (import.meta.env.VITE_HARITA_MERKEZI || '40.9905,29.029').split(',').map(Number);
 
 async function istek(yol, secenek) {
   const r = await fetch(`${API_URL}${yol}`, secenek);
@@ -20,18 +21,22 @@ export function fotoAdresi(url) {
 
 const siraliOncelik = (liste) => [...liste].sort((a, b) => b.oncelik_skoru - a.oncelik_skoru);
 
+/* ---------------- Belediye paneli ---------------- */
+
 /** GET /kumeler?birim= : birimin kümeleri, öncelik sırasıyla. birim boşsa hepsi. */
 export async function getKumeler(birim = '') {
-  if (MOCK) return siraliOncelik(mockKumeler.filter((k) => !birim || k.birim === birim));
+  if (MOCK) return siraliOncelik(mockOku().filter((k) => !birim || k.birim === birim));
   const q = birim ? `?birim=${encodeURIComponent(birim)}` : '';
   return siraliOncelik(await istek(`/kumeler${q}`));
 }
 
 /** GET /kume/{id} : iş emri kartı. */
 export async function getKume(id) {
-  if (MOCK) return structuredClone(mockKumeler.find((k) => k.kume_id === id));
+  if (MOCK) return mockOku().find((k) => k.kume_id === id);
   return istek(`/kume/${id}`);
 }
+
+/* ---------------- Vatandaş uygulaması ---------------- */
 
 /** POST /ihbar : multipart (foto, aciklama, enlem, boylam). */
 export async function postIhbar({ foto, aciklama, enlem, boylam }) {
@@ -44,23 +49,35 @@ export async function postIhbar({ foto, aciklama, enlem, boylam }) {
   return istek('/ihbar', { method: 'POST', body: fd });
 }
 
-/** POST /ihbar yanıtını iş emri kartının beklediği küme şekline çevirir. */
-export function ihbarSonucuKume(sonuc) {
-  const tespitler = sonuc.analiz?.tespitler || [];
-  return {
-    ...sonuc.kume,
-    sinif: tespitler[0]?.sinif,
-    enlem: sonuc.enlem,
-    boylam: sonuc.boylam,
-    aciklama: sonuc.aciklama,
-    foto_url: sonuc.foto_url,
-    tespitler,
-    aciliyet: sonuc.aciliyet,
-  };
+/* ---------------- Sahte (mock) backend ----------------
+   Veri localStorage'da tutulur; böylece vatandaş sekmesinden gönderilen ihbar
+   aynı tarayıcıdaki panel sekmesinde de görünür (demo için). */
+const ANAHTAR = 'fihri_mock_kumeler';
+
+function mockOku() {
+  try {
+    const s = localStorage.getItem(ANAHTAR);
+    if (s) return JSON.parse(s);
+  } catch { /* bozuksa sıfırdan başla */ }
+  return structuredClone(ornekKumeler);
+}
+function mockYaz(liste) {
+  localStorage.setItem(ANAHTAR, JSON.stringify(liste));
+}
+export function mockSifirla() {
+  localStorage.removeItem(ANAHTAR);
 }
 
-/* ---------------- Sahte (mock) backend ---------------- */
-let mockKumeler = structuredClone(ornekKumeler);
+// Fotoğrafı küçültüp data URL yapar (blob URL başka sekmede açılmaz).
+async function kucukFoto(dosya, enFazla = 800) {
+  const bmp = await createImageBitmap(dosya);
+  const o = Math.min(1, enFazla / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * o);
+  c.height = Math.round(bmp.height * o);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { url: c.toDataURL('image/jpeg', 0.75), w: c.width, h: c.height };
+}
 
 const TALIMAT = {
   cukur_yuzeysel: 'Soğuk Asfalt Yaması',
@@ -95,10 +112,10 @@ const seviye = (s) => (s >= 75 ? 'P1' : s >= 50 ? 'P2' : 'P3');
 
 async function mockIhbar({ foto, aciklama, enlem, boylam }) {
   await new Promise((r) => setTimeout(r, 900)); // model çalışıyormuş gibi
+  const liste = mockOku();
   const sinif = tahminSinif(aciklama);
   const birim = BIRIM[sinif] || 'Fen İşleri Müdürlüğü';
-  let w = 640, h = 480;
-  try { const bmp = await createImageBitmap(foto); w = bmp.width; h = bmp.height; } catch { /* yoksay */ }
+  const { url: fotoUrl, w, h } = await kucukFoto(foto);
   const bbox = [w * 0.3, h * 0.45, w * 0.7, h * 0.8].map((v) => Math.round(v));
   const tespit = {
     sinif, guven: 0.78, bbox, alan_orani: 0.14,
@@ -109,9 +126,10 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
   const t = aciklama.toLocaleLowerCase('tr');
   const risk = Object.keys(RISK).filter((k) => t.includes(k));
   const aciliyetPuani = Math.min(15, 3 + risk.reduce((s, k) => s + RISK[k], 0));
+  const aciliyet = { aciliyet_puani: aciliyetPuani, risk_ifadeleri: risk, celiski: false, celiski_aciklama: '' };
 
   const yeni = { enlem, boylam };
-  const mevcut = mockKumeler.find((k) => anaKategori(k.sinif) === anaKategori(sinif) && metreFark(k, yeni) <= 15);
+  const mevcut = liste.find((k) => anaKategori(k.sinif) === anaKategori(sinif) && metreFark(k, yeni) <= 15);
   let kume;
   if (mevcut) {
     mevcut.bildirim_sayisi += 1;
@@ -119,28 +137,29 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
     const b = mevcut.skor_bilesenleri;
     mevcut.oncelik_skoru = b.hasar_siddeti + b.tekrar + b.kritik_yakinlik + b.aciliyet;
     mevcut.oncelik_seviyesi = seviye(mevcut.oncelik_skoru);
+    mevcut.son_bildirim = new Date().toISOString();
     kume = mevcut;
   } else {
     const yakinlik = 8;
-    const skor = SIDDET[sinif] + 0 + yakinlik + aciliyetPuani;
+    const skor = SIDDET[sinif] + yakinlik + aciliyetPuani;
     kume = {
-      kume_id: Math.max(...mockKumeler.map((k) => k.kume_id)) + 1,
+      kume_id: Math.max(...liste.map((k) => k.kume_id)) + 1,
       sinif, birim, enlem, boylam, bildirim_sayisi: 1,
       oncelik_skoru: skor, oncelik_seviyesi: seviye(skor),
       skor_bilesenleri: { hasar_siddeti: SIDDET[sinif], tekrar: 0, kritik_yakinlik: yakinlik, aciliyet: aciliyetPuani },
       kritik_yakinlik_puani: yakinlik, kritik_nokta: '—', kok_neden_uyarilari: [],
-      foto_url: URL.createObjectURL(foto), tespitler: [tespit],
-      aciliyet: { aciliyet_puani: aciliyetPuani, risk_ifadeleri: risk, celiski: false, celiski_aciklama: '' },
-      aciklama, son_bildirim: new Date().toISOString(),
+      foto_url: fotoUrl, tespitler: [tespit], aciliyet, aciklama,
+      son_bildirim: new Date().toISOString(),
     };
-    mockKumeler.push(kume);
+    liste.push(kume);
   }
   kume.bildirim_gonder = kume.oncelik_skoru >= 75 || sinif === 'elektrik_arizasi' || sinif === 'cukur_derin_cokme';
+  mockYaz(liste);
 
   return {
-    ihbar_id: Date.now(), foto_url: URL.createObjectURL(foto), enlem, boylam, aciklama,
+    ihbar_id: Date.now() % 100000, foto_url: fotoUrl, enlem, boylam, aciklama,
     analiz: { tespitler: [tespit] },
-    aciliyet: { aciliyet_puani: aciliyetPuani, risk_ifadeleri: risk, celiski: false, celiski_aciklama: '' },
+    aciliyet,
     kume: {
       kume_id: kume.kume_id, yeni_mi: !mevcut, bildirim_sayisi: kume.bildirim_sayisi,
       kritik_yakinlik_puani: kume.kritik_yakinlik_puani, kok_neden_uyarilari: kume.kok_neden_uyarilari,
