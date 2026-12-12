@@ -3,6 +3,7 @@ import { getAnaliz } from '../api';
 import { SEVIYE, RISK_AD } from '../sabitler';
 import { NEDEN_AD } from '../inceleme';
 import MiniGrafik from './MiniGrafik';
+import Ikon from './Ikon';
 
 // GET /panel/analiz?gun= (gis/analiz.py) + iklim bölümü (Kişi 3, Görev D; yoksa gösterilmez).
 const sayiYaz = (v, ek = '') => (v == null ? '—' : `${String(v).replace('.', ',')}${ek}`);
@@ -27,7 +28,7 @@ function IklimBolumu({ iklim }) {
   const k = iklim.karbon;
   return (
     <section className="analiz-bolum">
-      <h3>🌦 İklim</h3>
+      <h3><Ikon ad="bulut" /> İklim</h3>
       <div className="kpi-satiri">
         <Kutu deger={sayiYaz(iklim.hava?.yagis_mm, ' mm')} etiket="toplam yağış"
           alt={iklim.hava?.en_yagisli_gun ? `en yağışlı: ${gunAd(iklim.hava.en_yagisli_gun)}` : null} />

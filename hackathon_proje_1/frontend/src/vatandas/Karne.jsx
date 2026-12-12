@@ -2,6 +2,7 @@
 // Kaynak: GET /kamu/karne (backend/app/main.py > kamu_karne). Yalnızca toplu sayılar, kişisel veri yok.
 import { useEffect, useState } from 'react';
 import { getKarne } from '../api';
+import Ikon from '../components/Ikon';
 
 const saatYaz = (s) => {
   if (s == null) return '—';
@@ -133,7 +134,7 @@ export default function Karne({ onBildir }) {
         <div className="k-kutu">
           <div className="k-baslik"><span>Son giderilenler</span></div>
           {k.son_duzeltilenler.map((s, i) => (
-            <div key={i} className="k-son"><span className="k-tik">✓</span><div><b>{s.tur}</b><span>{s.birim}</span></div><small>{s.tarih}</small></div>
+            <div key={i} className="k-son"><span className="k-tik"><Ikon ad="onay" /></span><div><b>{s.tur}</b><span>{s.birim}</span></div><small>{s.tarih}</small></div>
           ))}
         </div>
       )}

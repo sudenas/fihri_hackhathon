@@ -4,6 +4,7 @@ import L from 'leaflet';
 import { SEVIYE, SEVIYE_RENK, seviyeAdi, sinifAdi } from '../sabitler';
 import { konumluMu } from '../api';
 import { KURUM } from '../kurum';
+import Ikon, { ikonSvg } from './Ikon';
 
 // Veri değişince haritayı tüm noktaları gösterecek şekilde ortalar (ilçe değişirse kendiliğinden kayar).
 function SinirlaraSigdir({ kumeler, anahtar }) {
@@ -27,12 +28,12 @@ function SeciliyeUc({ secili }) {
 
 const yaricap = (n) => 7 + 4 * Math.sqrt(n);
 
-const DAMLA = L.divIcon({ className: 'damla-simge', html: '💧', iconSize: [22, 22], iconAnchor: [11, 26] });
-const KRITIK_SIMGE = { hastane: '🏥', okul: '🏫', itfaiye: '🚒' };
+const DAMLA = L.divIcon({ className: 'damla-simge', html: ikonSvg('damla', 15), iconSize: [24, 24], iconAnchor: [12, 26] });
+const KRITIK_SIMGE = { hastane: 'hastane', okul: 'okul', itfaiye: 'alev' };
 const KRITIK_AD = { hastane: 'Hastane', okul: 'Okul', itfaiye: 'İtfaiye' };
 const simgeOnbellek = {};
 const kritikSimge = (tur) => (simgeOnbellek[tur] ??= L.divIcon({
-  className: 'kritik-simge', html: KRITIK_SIMGE[tur] || '📍', iconSize: [22, 22], iconAnchor: [11, 11],
+  className: 'kritik-simge', html: ikonSvg(KRITIK_SIMGE[tur] || 'konum', 13), iconSize: [22, 22], iconAnchor: [11, 11],
 }));
 
 // GeoJSON Polygon [[ [boylam, enlem], ... ]] -> Leaflet [[enlem, boylam], ...]
@@ -94,7 +95,7 @@ export default function OncelikHaritasi({
               {selNoktalari.filter((n) => Number.isFinite(n.enlem)).map((n) => (
                 <Marker key={`sel-${n.kume_id}`} position={[n.enlem, n.boylam]} icon={DAMLA} zIndexOffset={500}
                   eventHandlers={{ click: () => onSec(n.kume_id) }}>
-                  <Tooltip direction="top" offset={[0, -10]}><b>💧 Sağanaktan önce</b><br />#{n.kume_id} · {n.neden}</Tooltip>
+                  <Tooltip direction="top" offset={[0, -10]}><b><Ikon ad="damla" /> Sağanaktan önce</b><br />#{n.kume_id} · {n.neden}</Tooltip>
                 </Marker>
               ))}
             </LayerGroup>
@@ -134,7 +135,7 @@ export default function OncelikHaritasi({
               <b>#{k.kume_id} · {seviyeAdi(k.oncelik_seviyesi)} · {k.oncelik_skoru}/100</b>
               <br />
               {sinifAdi(k.sinif)} · {k.bildirim_sayisi} bildirim
-              {k.kok_neden_uyarilari?.length > 0 && <><br />🔧 kök neden uyarısı</>}
+              {k.kok_neden_uyarilari?.length > 0 && <><br /><Ikon ad="anahtar" /> kök neden uyarısı</>}
             </Tooltip>
           </CircleMarker>
         ))}

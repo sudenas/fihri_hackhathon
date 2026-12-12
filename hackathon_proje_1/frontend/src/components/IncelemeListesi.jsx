@@ -1,10 +1,11 @@
 import { supheliMi } from '../api';
 import { NEDEN_AD, zamanOnce } from '../inceleme';
+import Ikon from './Ikon';
 
 // GET /panel/inceleme: kümeye düşmeyen ihbarlar. Aciliyet puanı yüksek olanlar kırmızı kenarlı.
 export default function IncelemeListesi({ liste, seciliId, onSec, hata }) {
   if (hata) return <div className="liste-bos hata-metin">İnceleme listesi alınamadı: {hata}</div>;
-  if (!liste.length) return <div className="liste-bos">İnceleme bekleyen ihbar yok. 👍</div>;
+  if (!liste.length) return <div className="liste-bos">İnceleme bekleyen ihbar yok.</div>;
   return (
     <ol className="is-listesi inceleme-listesi">
       {liste.map((i) => {
@@ -20,7 +21,7 @@ export default function IncelemeListesi({ liste, seciliId, onSec, hata }) {
               <div className="is-baslik">“{i.aciklama || 'açıklama yok'}”</div>
               <div className="is-alt">
                 {zamanOnce(i.zaman)} · aciliyet {p}/15
-                {supheliMi(i.sahte_kontrol) && ' · ⚠ şüpheli'}
+                {supheliMi(i.sahte_kontrol) && <> · <Ikon ad="uyari" /> şüpheli</>}
               </div>
             </div>
           </li>

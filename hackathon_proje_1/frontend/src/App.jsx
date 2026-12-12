@@ -16,6 +16,7 @@ import KurumLogosu from './components/KurumLogosu';
 import IklimKarti from './components/IklimKarti';
 import AnalizPaneli from './components/AnalizPaneli';
 import { KURUM } from './kurum';
+import Ikon from './components/Ikon';
 
 const YENILEME_MS = 5000;
 const INCELEME_UYARI_ESIGI = 11; // aciliyet bu ve üstündeyse yeni inceleme ihbarı için uyarı
@@ -150,15 +151,15 @@ export default function App() {
     const s = await incelemeKarar(ihbarId, karar); // hata olursa kart gösterir
     setSeciliIhbarId(null);
     setBilgi(karar === 'onayla'
-      ? `✓ İhbar işe dönüştürüldü${s.kume_id ? ` (iş #${s.kume_id})` : ''}.`
-      : '✕ İhbar reddedildi; iş açılmadı.');
+      ? `İhbar işe dönüştürüldü${s.kume_id ? ` (iş #${s.kume_id})` : ''}.`
+      : 'İhbar reddedildi; iş açılmadı.');
     yenile();
   }
 
   async function isiCoz(id, not) {
     const s = await kumeyiCoz(id, not); // hata olursa kart gösterir
     setSeciliId(null);
-    setBilgi(`✓ İş #${id} düzeltildi olarak işaretlendi.`
+    setBilgi(`İş #${id} düzeltildi olarak işaretlendi.`
       + (s.zaten_kapaliydi ? ' (Zaten kapalıydı.)' : '')
       + (s.sms_sayisi ? ` ${s.sms_sayisi} vatandaşa “arıza giderildi” SMS’i gönderildi (demo: gerçek SMS gitmez).` : ''));
     yenile();
@@ -230,7 +231,7 @@ export default function App() {
           </div>
           {MOCK ? (
             <button className="mod sahte" onClick={sahteVeriyiSifirla} title="Tıkla: sahte veriyi başa döndür">
-              SAHTE VERİ ↺
+              SAHTE VERİ <Ikon ad="yenile" />
             </button>
           ) : (
             <span className="mod canli" title={API_URL}>CANLI</span>
@@ -311,7 +312,7 @@ export default function App() {
                   Açık işler
                 </button>
                 <button className={durumFiltre === 'kapali' ? 'aktif' : ''} onClick={() => { setDurumFiltre('kapali'); setSeciliId(null); }}>
-                  ✓ Düzeltilenler
+                  <Ikon ad="onay" /> Düzeltilenler
                 </button>
               </div>
               <div className="liste-baslik">{durumFiltre === 'kapali' ? 'Düzeltilen işler · en yeni önce' : 'İş listesi · öncelik sırası'}</div>

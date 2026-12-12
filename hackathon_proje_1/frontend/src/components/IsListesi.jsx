@@ -1,5 +1,6 @@
 import { SEVIYE, SEVIYE_RENK, seviyeAdi, seviyeKisa, sinifAdi } from '../sabitler';
 import { konumluMu } from '../api';
+import Ikon from './Ikon';
 
 const gunAy = (iso) => {
   const d = new Date(iso);
@@ -22,7 +23,7 @@ export default function IsListesi({ kumeler, seciliId, onSec, yukleniyor, hata, 
         >
           {!kapali && <span className="sira">{i + 1}</span>}
           {kapali ? (
-            <span className="rozet duzeltildi" title="Düzeltildi">✓</span>
+            <span className="rozet duzeltildi" title="Düzeltildi"><Ikon ad="onay" /></span>
           ) : (
             <span className={`rozet seviye-${k.oncelik_seviyesi}`} style={{ background: SEVIYE_RENK[k.oncelik_seviyesi] }}
               title={`${seviyeAdi(k.oncelik_seviyesi)}: ${SEVIYE[k.oncelik_seviyesi]?.aciklama || ''}`}>
@@ -40,11 +41,11 @@ export default function IsListesi({ kumeler, seciliId, onSec, yukleniyor, hata, 
               ) : (
                 <>
                   #{k.kume_id} · {k.bildirim_sayisi} bildirim
-                  {k.onceki_kume_id != null && ' · 🔁 yeniden bozuldu'}
-                  {k.kok_neden_uyarilari?.length > 0 && ' · ⚠ kök neden'}
-                  {k.aciliyet?.celiski && ' · ⚠ çelişki'}
-                  {k.telefon_sayisi > 0 && ` · 📱 ${k.telefon_sayisi}`}
-                  {!konumluMu(k) && ' · 📍 konum yok'}
+                  {k.onceki_kume_id != null && <> · <Ikon ad="tekrar" /> yeniden bozuldu</>}
+                  {k.kok_neden_uyarilari?.length > 0 && <> · <Ikon ad="anahtar" /> kök neden</>}
+                  {k.aciliyet?.celiski && <> · <Ikon ad="uyari" /> çelişki</>}
+                  {k.telefon_sayisi > 0 && <> · <Ikon ad="telefon" /> {k.telefon_sayisi}</>}
+                  {!konumluMu(k) && <> · <Ikon ad="konum" /> konum yok</>}
                 </>
               )}
             </div>

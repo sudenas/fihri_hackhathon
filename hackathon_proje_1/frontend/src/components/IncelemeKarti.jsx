@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fotoGetir } from '../api';
 import SahteRozetleri from './SahteRozetleri';
 import { NEDEN_AD, zamanOnce } from '../inceleme';
+import Ikon from './Ikon';
 
 function Foto({ url }) {
   const [adres, setAdres] = useState(null);
@@ -37,12 +38,12 @@ function KararAlani({ ihbar, onKarar }) {
       {ihbar.ise_donusturulebilir && (
         <button className="birincil cozum-dugme" disabled={bekliyor != null} onClick={() => karar('onayla')}
           title="İhbar gerçek: kümelemeye eklenir, iş listesine düşer">
-          {bekliyor === 'onayla' ? 'Açılıyor…' : '✓ İşe dönüştür'}
+          {bekliyor === 'onayla' ? 'Açılıyor…' : <><Ikon ad="onay" /> İşe dönüştür</>}
         </button>
       )}
       <button className="reddet-dugme" disabled={bekliyor != null} onClick={() => karar('reddet')}
         title="Arıza yok / geçersiz ihbar: iş açılmaz">
-        {bekliyor === 'reddet' ? 'Reddediliyor…' : '✕ Reddet'}
+        {bekliyor === 'reddet' ? 'Reddediliyor…' : <><Ikon ad="kapat" /> Reddet</>}
       </button>
       {!ihbar.ise_donusturulebilir && (
         <span className="cozum-bilgi">Fotoğrafta arıza tespit edilmediği için doğrudan işe dönüştürülemez.</span>
@@ -74,7 +75,7 @@ export default function IncelemeKarti({ ihbar, onKapat, onKarar }) {
       </div>
 
       {neden && <div className={`uyari ${ihbar.inceleme_nedeni === 'kayit_hatasi' ? 'kirmizi' : 'mavi'}`}>{neden.uzun}</div>}
-      {a.celiski && a.celiski_aciklama && <div className="uyari turuncu">⚠ {a.celiski_aciklama}</div>}
+      {a.celiski && a.celiski_aciklama && <div className="uyari turuncu"><Ikon ad="uyari" /> {a.celiski_aciklama}</div>}
       {onKarar && <KararAlani ihbar={ihbar} onKarar={onKarar} />}
 
       <Foto key={ihbar.foto_url || 'yok'} url={ihbar.foto_url} />

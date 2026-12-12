@@ -243,15 +243,15 @@ export function sahteRozetleri(sk) {
   if (!sk) return [];
   const r = [];
   if (sk.konum_dogrulama === 'uyumsuz') {
-    r.push({ tur: 'uyari', metin: `📍 Konum uyumsuz${sk.exif_mesafe_m != null ? ` (${Math.round(sk.exif_mesafe_m)} m)` : ''}`,
+    r.push({ tur: 'uyari', ikon: 'konum', metin: `Konum uyumsuz${sk.exif_mesafe_m != null ? ` (${Math.round(sk.exif_mesafe_m)} m)` : ''}`,
       aciklama: 'Fotoğrafın EXIF konumu ile gönderilen konum farklı.' });
   } else if (sk.konum_dogrulama === 'uyumlu') {
-    r.push({ tur: 'iyi', metin: '📍 Konum doğrulandı', aciklama: 'Fotoğrafın EXIF konumu gönderilen konumla uyumlu.' });
+    r.push({ tur: 'iyi', ikon: 'konum', metin: 'Konum doğrulandı', aciklama: 'Fotoğrafın EXIF konumu gönderilen konumla uyumlu.' });
   } else if (sk.konum_dogrulama === 'dogrulanamadi') {
-    r.push({ tur: 'bilgi', metin: '📍 Konum doğrulanamadı', aciklama: 'Fotoğrafta EXIF konumu yok (WhatsApp vb. siler). Ceza değil, bilgi.' });
+    r.push({ tur: 'bilgi', ikon: 'konum', metin: 'Konum doğrulanamadı', aciklama: 'Fotoğrafta EXIF konumu yok (WhatsApp vb. siler). Ceza değil, bilgi.' });
   }
-  if (sk.tekrar_foto) r.push({ tur: 'uyari', metin: '🔁 Aynı fotoğraf daha önce gönderildi', aciklama: 'Algısal özet (dHash) önceki bir ihbarla eşleşti.' });
-  if (sk.eski_foto) r.push({ tur: 'uyari', metin: `🕓 Eski fotoğraf${sk.foto_tarihi ? ` (${String(sk.foto_tarihi).slice(0, 10).replaceAll(':', '.')})` : ''}`, aciklama: 'Fotoğrafın çekim tarihi eski.' });
+  if (sk.tekrar_foto) r.push({ tur: 'uyari', ikon: 'tekrar', metin: 'Aynı fotoğraf daha önce gönderildi', aciklama: 'Algısal özet (dHash) önceki bir ihbarla eşleşti.' });
+  if (sk.eski_foto) r.push({ tur: 'uyari', ikon: 'saat', metin: `Eski fotoğraf${sk.foto_tarihi ? ` (${String(sk.foto_tarihi).slice(0, 10).replaceAll(':', '.')})` : ''}`, aciklama: 'Fotoğrafın çekim tarihi eski.' });
   return r;
 }
 export const supheliMi = (sk) => Boolean(sk && (sk.konum_dogrulama === 'uyumsuz' || sk.tekrar_foto || sk.eski_foto));

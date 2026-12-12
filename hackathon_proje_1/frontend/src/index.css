@@ -99,7 +99,7 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 .lejant-not { color: var(--soluk); }
 .lejant i.halka { background: #fff; border: 3px solid var(--ana-acik); box-sizing: border-box; }
 .lejant i.bolge { border-radius: 2px; background: rgba(142,36,170,.12); border: 2px dashed #6a1b9a; box-sizing: border-box; }
-.kritik-simge { font-size: 18px; line-height: 22px; text-align: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+.kritik-simge { display: flex !important; align-items: center; justify-content: center; background: #fff; color: #1a3f7c; border: 1.5px solid #1a3f7c; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 
 /* İş emri kartı */
 .kart { padding: 0 0 16px; }
@@ -233,7 +233,7 @@ button.reddet-dugme:hover { background: #fdecea; }
 .mazgal-listesi ol { margin: 0; padding-left: 18px; font-size: 12px; }
 .mazgal-listesi li { cursor: pointer; padding: 2px 0; }
 .mazgal-listesi li:hover { color: var(--ana-acik); text-decoration: underline; }
-.damla-simge { font-size: 20px; line-height: 22px; text-align: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.damla-simge { display: flex !important; align-items: center; justify-content: center; background: #fff; color: #1565c0; border: 1.5px solid #1565c0; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 
 /* Mini grafik */
 .mini-grafik { position: relative; }
@@ -277,3 +277,9 @@ button.reddet-dugme:hover { background: #fdecea; }
 button.analiz-dugme { display: inline-flex; align-items: center; gap: 6px; background: transparent; border-color: rgba(255,255,255,.22); color: rgba(255,255,255,.9); font-weight: 500; white-space: nowrap; }
 button.analiz-dugme:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.35); }
 .analiz-ikon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: .85; }
+
+/* Kendi simge setimiz (components/Ikon.jsx): ince çizgi, yazının rengini alır */
+.ikon { width: 1.05em; height: 1.05em; vertical-align: -0.16em; fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.bildirim-ikon .ikon, .v-tik .ikon { stroke-width: 1.8; }
+.k-tik .ikon { width: 14px; height: 14px; stroke-width: 2; }

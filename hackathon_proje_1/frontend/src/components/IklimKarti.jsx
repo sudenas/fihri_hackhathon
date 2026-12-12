@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import MiniGrafik from './MiniGrafik';
 import { RISK_AD } from '../sabitler';
+import Ikon from './Ikon';
 
 // İklim kartı: GET /panel/iklim (bozulma + sel riski). Öncelik skorunu DEĞİŞTİRMEZ; yalnızca gösterir.
 const gunAd = (t) => new Date(`${t}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
@@ -18,7 +19,7 @@ export default function IklimKarti({ iklim, hata, senaryo, onSenaryo, onNoktaSec
   return (
     <div className={`iklim-karti ${acik ? 'acik' : ''}`}>
       <button className="iklim-baslik" onClick={() => setAcik(!acik)} aria-expanded={acik}>
-        <span>🌦 İklim riski</span>
+        <span><Ikon ad="bulut" /> İklim riski</span>
         {b && <span className={`risk-rozet ${b.bugun.seviye}`}>Bozulma {RISK_AD[b.bugun.seviye]}</span>}
         {s && <span className={`risk-rozet ${selGun ? selGun.seviye : 'dusuk'}`}>Sel {selGun ? RISK_AD[selGun.seviye] : 'yok'}</span>}
         <span className="iklim-ok">{acik ? '▴' : '▾'}</span>
@@ -26,7 +27,7 @@ export default function IklimKarti({ iklim, hata, senaryo, onSenaryo, onNoktaSec
 
       {acik && (
         <div className="iklim-icerik">
-          {iklim?.senaryo && <div className="senaryo-etiketi">⚠ Senaryo, gerçek tahmin değil (yarına 45 mm sağanak yazıldı)</div>}
+          {iklim?.senaryo && <div className="senaryo-etiketi"><Ikon ad="uyari" /> Senaryo, gerçek tahmin değil (yarına 45 mm sağanak yazıldı)</div>}
           {hata && <div className="uyari kirmizi">İklim verisi alınamadı: {hata}</div>}
 
           {b && (
@@ -57,7 +58,7 @@ export default function IklimKarti({ iklim, hata, senaryo, onSenaryo, onNoktaSec
                 deger={(g) => g.yagis_mm} etiketBicim={(g) => gunAd(g.tarih)} birim=" mm" vurgu={(g) => g.seviye !== 'dusuk'} />
               {noktalar.length > 0 && (
                 <div className="mazgal-listesi">
-                  <div className="bolum-baslik">💧 Sağanaktan önce açılacak mazgallar ({noktalar.length})</div>
+                  <div className="bolum-baslik"><Ikon ad="damla" /> Sağanaktan önce açılacak mazgallar ({noktalar.length})</div>
                   <ol>
                     {noktalar.slice(0, 6).map((n) => (
                       <li key={n.kume_id} onClick={() => onNoktaSec?.(n)}>
@@ -72,7 +73,7 @@ export default function IklimKarti({ iklim, hata, senaryo, onSenaryo, onNoktaSec
 
           <div className="iklim-dugmeler">
             <button className={senaryo ? 'senaryo-acik' : ''} onClick={() => onSenaryo(senaryo ? null : 'saganak')} disabled={yukleniyor}>
-              {senaryo ? '↺ Gerçek tahmine dön' : '🌧 Sağanak senaryosu (demo)'}
+              {senaryo ? <><Ikon ad="yenile" /> Gerçek tahmine dön</> : <><Ikon ad="bulut" /> Sağanak senaryosu (demo)</>}
             </button>
           </div>
           <div className="kart-dipnot">

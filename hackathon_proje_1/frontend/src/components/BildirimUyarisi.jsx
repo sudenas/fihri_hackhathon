@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { seviyeAdi, sinifAdi } from '../sabitler';
+import Ikon from './Ikon';
 
 // Ekranın üstünde uyarı:
 //  - kume: bildirim_gonder: true gelen küme (kırmızı)
@@ -16,7 +17,7 @@ export default function BildirimUyarisi({ kume, ihbar, onAc, onKapat }) {
   if (ihbar) {
     return (
       <div className="bildirim inceleme" role="alert">
-        <span className="bildirim-ikon">📝</span>
+        <span className="bildirim-ikon"><Ikon ad="not" /></span>
         <div onClick={onAc} className="bildirim-metin">
           <b>İnceleme bekliyor · aciliyet {ihbar.aciliyet?.aciliyet_puani ?? 0}/15</b>
           <span>“{(ihbar.aciklama || '').slice(0, 80)}” · fotoğrafta arıza tespit edilemedi. Görmek için tıklayın.</span>
@@ -27,7 +28,7 @@ export default function BildirimUyarisi({ kume, ihbar, onAc, onKapat }) {
   }
   return (
     <div className="bildirim" role="alert">
-      <span className="bildirim-ikon">🚨</span>
+      <span className="bildirim-ikon"><Ikon ad="zil" /></span>
       <div onClick={onAc} className="bildirim-metin">
         <b>{seviyeAdi(kume.oncelik_seviyesi).toLocaleUpperCase('tr')} · Öncelik puanı {kume.oncelik_skoru}/100</b>
         <span>{sinifAdi(kume.sinif)} → {kume.birim} bilgilendirildi ({kume.bildirim_sayisi} bildirim). Görmek için tıklayın.</span>

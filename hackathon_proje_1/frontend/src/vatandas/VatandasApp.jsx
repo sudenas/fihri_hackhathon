@@ -11,6 +11,7 @@ import Karne from './Karne';
 import { KURUM } from '../kurum';
 import KurumLogosu from '../components/KurumLogosu';
 import './vatandas.css';
+import Ikon from '../components/Ikon';
 
 const pin = L.icon({
   iconUrl: markerIcon, iconRetinaUrl: markerIcon2x, shadowUrl: markerShadow,
@@ -84,7 +85,7 @@ function Sonuc({ sonuc, onYeni, kanal }) {
   return (
     <div className="v-sonuc">
       <div className={`v-tik ${reddedildi ? 'red' : iletildi || kapandi ? '' : 'inceleme'}`}>
-        {reddedildi ? '✕' : iletildi || kapandi ? '✓' : '…'}
+        {reddedildi ? <Ikon ad="kapat" /> : iletildi || kapandi ? <Ikon ad="onay" /> : <Ikon ad="saat" />}
       </div>
       <h2>{reddedildi ? 'İhbar kaydedilmedi' : kapandi ? 'Teşekkür ederiz' : 'İhbarınız alındı'}</h2>
       <p className="v-soluk">Takip no: <b>{sonuc.ihbar_no}</b></p>
@@ -128,7 +129,7 @@ function BasariPenceresi({ onKapat }) {
       <div className="p-pencere" role="dialog" aria-modal="true" aria-labelledby="p-baslik">
         <div className="p-ust">
           <div><span>{KURUM.ad}</span><b id="p-baslik">Belediyemiz ne yaptı?</b></div>
-          <button className="p-kapat" onClick={kapat} aria-label="Kapat">✕</button>
+          <button className="p-kapat" onClick={kapat} aria-label="Kapat"><Ikon ad="kapat" /></button>
         </div>
         <div className="p-icerik"><Karne onBildir={kapat} /></div>
         <label className="p-alt">
@@ -234,7 +235,7 @@ export default function VatandasApp() {
         <form onSubmit={gonder} className="v-form">
           <label className="v-adim">1 · Fotoğraf</label>
           <label className="v-foto">
-            {onizleme ? <img src={onizleme} alt="Önizleme" /> : <span>📷 Fotoğraf çek veya seç</span>}
+            {onizleme ? <img src={onizleme} alt="Önizleme" /> : <span><Ikon ad="kamera" /> Fotoğraf çek veya seç</span>}
             <input type="file" accept="image/*" capture="environment" onChange={fotoSec} hidden />
           </label>
 
@@ -248,12 +249,12 @@ export default function VatandasApp() {
           />
           <label className="v-onay v-mazgal">
             <input type="checkbox" checked={mazgal} onChange={(e) => setMazgal(e.target.checked)} />
-            <span>🌧 <b>Tıkalı mazgal</b> bildiriyorum (yağmur suyu ızgarası). Fotoğraf kanıt olarak eklenir;
+            <span><Ikon ad="damla" /> <b>Tıkalı mazgal</b> bildiriyorum (yağmur suyu ızgarası). Fotoğraf kanıt olarak eklenir;
               ihbar Su ve Kanalizasyon İdaresi'ne gider.</span>
           </label>
 
           <label className="v-adim">3 · Konum</label>
-          <button type="button" className="v-ikincil" onClick={konumumuKullan}>📍 Konumumu kullan</button>
+          <button type="button" className="v-ikincil" onClick={konumumuKullan}><Ikon ad="konum" /> Konumumu kullan</button>
           <MapContainer center={HARITA_MERKEZI} zoom={14} className="v-harita">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap" />
             <KonumSecici konum={konum} setKonum={setKonum} />
