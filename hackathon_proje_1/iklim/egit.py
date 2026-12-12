@@ -17,12 +17,13 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from scipy.stats import spearmanr
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import mean_absolute_error, r2_score
 
-from ozellikler import OZELLIK_ADLARI, ozellikler
+from ozellikler import OZELLIK_ADLARI, mevsim, ozellikler
 
 KOK = Path(__file__).resolve().parent
 VERI = KOK / "veri"
@@ -32,8 +33,7 @@ UFUK = 7
 
 
 def mevsim_ekle(x: pd.DataFrame) -> pd.DataFrame:
-    gun = pd.DatetimeIndex(x.index).day_of_year.to_numpy()
-    return x.assign(mevsim_sin=np.sin(2 * np.pi * gun / 365.25), mevsim_cos=np.cos(2 * np.pi * gun / 365.25))
+    return x.join(mevsim(x.index))
 
 
 def yeni_model():
@@ -93,7 +93,7 @@ def main():
     MODEL.parent.mkdir(exist_ok=True)
     joblib.dump({"model": model, "ozellikler": ozel, "esik": esik, "ufuk_gun": UFUK,
                  "egitim": f"Chicago 311 çukur ihbarları {d.index.min().date()} - {d.index.max().date()}",
-                 "olusturma": date.today().isoformat()}, MODEL)
+                 "olusturma": date.today().isoformat(), "sklearn": sklearn.__version__}, MODEL)
 
     def ad(o):
         if o.startswith("mevsim_"):

@@ -1,10 +1,12 @@
-"""Bozulma risk modeli için eğitim verisini indirir (iklim/veri/ altına).
+"""Bozulma ve sel risk modelleri için eğitim verisini indirir (iklim/veri/ altına).
 
-Kaynaklar (ikisi de açık veri, anahtar gerekmez):
+Kaynaklar (hepsi açık veri, anahtar gerekmez):
   1. Chicago 311 çukur ihbarları, günlük sayı (City of Chicago Data Portal, Socrata API)
      - 2011-2018: "311 Service Requests - Pot Holes Reported - Historical" (7as2-ds3y)
      - 2018-bugün: "311 Service Requests" (v6vf-nfxy), sr_type = 'Pothole in Street Complaint'
-  2. Günlük hava (Open-Meteo Historical Weather API, ERA5 yeniden analizi, CC BY 4.0)
+     - Sel (2018-bugün, v6vf-nfxy): 'Water On Street Complaint' (sokakta su birikmesi). Bodruma su
+       basması ve kanal temizliği talepleri de denendi; yağışla ilişkileri daha zayıf çıktı (iklim/README.md).
+  2. Günlük ve saatlik hava (Open-Meteo Historical Weather API, ERA5 yeniden analizi, CC BY 4.0)
 
 Neden Chicago: Türkiye'de tarihli ve konumlu çukur şikâyeti içeren açık veri yok. Chicago'nun
 kışı Karabük gibi donma-çözülmeli; 15 yılda ~990 bin ihbar var.
@@ -22,6 +24,7 @@ CHICAGO = "https://data.cityofchicago.org/resource/{}.csv"
 OPEN_METEO = "https://archive-api.open-meteo.com/v1/archive"
 GUNLUK = "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,rain_sum,snowfall_sum"
 GECIS = "2018-12-19"  # bu günden itibaren yeni 311 sistemi
+SEL_TURLERI = ("Water On Street Complaint",)
 
 
 def _gunluk_sayim(kimlik, tarih_alani, ek_kosul=None):
@@ -47,6 +50,24 @@ def ihbarlar():
     print(f"ihbar: {len(d)} gün, {d.n.sum():,} ihbar ({d.gun.min()} - {d.gun.max()})")
 
 
+def sel_ihbarlari():
+    kosul = "sr_type in (" + ", ".join(f"'{t}'" for t in SEL_TURLERI) + ")"
+    d = _gunluk_sayim("v6vf-nfxy", "created_date", kosul)
+    d = d[d.gun >= date.fromisoformat(GECIS)]
+    d.to_csv(VERI / "chicago_sel_gunluk.csv", index=False)
+    print(f"sel ihbarı: {len(d)} gün, {d.n.sum():,} ihbar ({d.gun.min()} - {d.gun.max()})")
+
+
+def saatlik_yagis(enlem, boylam, bas, son, dosya, saat_dilimi):
+    r = requests.get(OPEN_METEO, timeout=600, params={
+        "latitude": enlem, "longitude": boylam, "start_date": bas, "end_date": son,
+        "hourly": "precipitation", "timezone": saat_dilimi})
+    r.raise_for_status()
+    d = pd.DataFrame(r.json()["hourly"]).rename(columns={"time": "zaman"})
+    d.to_csv(VERI / dosya, index=False)
+    print(f"saatlik yağış ({dosya}): {len(d)} saat")
+
+
 def hava(enlem, boylam, bas, son, dosya, saat_dilimi):
     r = requests.get(OPEN_METEO, timeout=300, params={
         "latitude": enlem, "longitude": boylam, "start_date": bas, "end_date": son,
@@ -61,5 +82,7 @@ def hava(enlem, boylam, bas, son, dosya, saat_dilimi):
 if __name__ == "__main__":
     VERI.mkdir(exist_ok=True)
     ihbarlar()
+    sel_ihbarlari()
     son = (date.today() - timedelta(days=6)).isoformat()  # ERA5 ~5 gün gecikmeli
     hava(41.88, -87.68, "2010-10-01", son, "chicago_hava.csv", "America/Chicago")
+    saatlik_yagis(41.88, -87.68, "2018-06-01", son, "chicago_saatlik.csv", "America/Chicago")
