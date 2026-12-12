@@ -846,6 +846,8 @@ def foto_getir(dosya: str):
 # ---------------- vatandaş uygulaması (karekod) ----------------
 # `npm run build:kamu` çıktısı (frontend/dist-kamu) varsa aynı sunucudan /uygulama/ altında yayınlanır.
 # Uygulama API'yi aynı adresten çağırır; tek bir tünel adresi (ör. cloudflared) karekod için yeter.
+if ayarlar.BELEDIYE_PANELI.is_dir():  # npm run build:belediye -> personel girişli panel /belediye/
+    app.mount("/belediye", StaticFiles(directory=ayarlar.BELEDIYE_PANELI, html=True), name="belediye")
 if ayarlar.VATANDAS_UYGULAMA.is_dir():
     app.mount("/uygulama", StaticFiles(directory=ayarlar.VATANDAS_UYGULAMA, html=True), name="uygulama")
 

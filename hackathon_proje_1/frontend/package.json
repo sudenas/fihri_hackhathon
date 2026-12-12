@@ -12,7 +12,9 @@
     "build:android": "vite build --mode android --outDir dist-android",
     "android:apk": "npm run build:android && npx cap sync android && cd android && gradlew.bat assembleDebug",
     "build:demo": "vite build --mode demo --outDir dist-demo --base ./",
-    "build:kamu": "vite build --mode kamu --outDir dist-kamu --base /uygulama/"
+    "build:kamu": "vite build --mode kamu --outDir dist-kamu --base /uygulama/",
+    "build:belediye": "vite build --mode belediye --outDir dist-belediye --base /belediye/",
+    "build:sunucu": "npm run build:kamu && npm run build:belediye"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

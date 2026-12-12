@@ -42,6 +42,7 @@ YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)
 # ihbar "inceleme bekleyen" listesine düşer.
 UYGUNSUZ_FOTO_REDDET = os.getenv("UYGUNSUZ_FOTO_REDDET", "1") != "0"
 # Karekodla açılan vatandaş uygulaması (frontend: npm run build:kamu). Varsa /uygulama/ altında yayınlanır.
+BELEDIYE_PANELI = Path(os.getenv("BELEDIYE_PANELI", str(Path(__file__).resolve().parents[2] / "frontend" / "dist-belediye")))
 VATANDAS_UYGULAMA = Path(os.getenv("VATANDAS_UYGULAMA", str(Path(__file__).resolve().parents[2] / "frontend" / "dist-kamu")))
 
 # Oturum belirteçlerinin imza anahtarı. .env'de yoksa her açılışta rastgele üretilir (o zaman sunucu yeniden

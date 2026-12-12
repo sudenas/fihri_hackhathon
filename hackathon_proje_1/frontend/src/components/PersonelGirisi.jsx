@@ -36,14 +36,14 @@ export default function PersonelGirisi({ onGiris, mesaj }) {
         {mesaj && <p className="pg-bilgi">{mesaj}</p>}
         <label htmlFor="pg-kullanici">Kullanıcı adı</label>
         <input id="pg-kullanici" autoComplete="username" value={kullanici} onChange={(e) => setKullanici(e.target.value)}
-          placeholder="ör. fen.isleri" autoFocus />
+          placeholder="ör. memur" autoFocus />
         <label htmlFor="pg-sifre">Şifre</label>
         <input id="pg-sifre" type="password" autoComplete="current-password" value={sifre} onChange={(e) => setSifre(e.target.value)} />
         {hata && <div className="pg-hata">{hata}</div>}
         <button type="submit" className="birincil" disabled={bekliyor}>
           <Ikon ad="kilit" /> {bekliyor ? 'Giriş yapılıyor…' : 'Giriş yap'}
         </button>
-        <p className="pg-not">Birim personeli yalnızca kendi biriminin işlerini görür. Oturum 12 saat sonra kapanır.</p>
+        <p className="pg-not">Tüm birimlerin işleri tek ekranda. Oturum 12 saat sonra kapanır.</p>
       </form>
     </div>
   );

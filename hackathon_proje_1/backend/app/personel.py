@@ -2,7 +2,7 @@
 
 Tek hesap (şifre ortam değişkeninden, komut satırında görünmesin diye):
     $env:PERSONEL_SIFRE="..."; python -m backend.app.personel fen.isleri "Fen İşleri" --birim "Fen İşleri Müdürlüğü"
-Demo hesapları (yonetici, fen.isleri, su.idaresi, elektrik); ortak şifre .env'deki DEMO_PERSONEL_SIFRESI,
+Demo hesabı (memur: tüm birimleri görür); şifre .env'deki DEMO_PERSONEL_SIFRESI,
 yoksa üretilip .env'e yazılır (ekrana basılmaz):
     python -m backend.app.personel --demo
 """
@@ -13,10 +13,9 @@ from pathlib import Path
 
 from . import hesaplar
 
-DEMO = [("yonetici", "Belediye Yönetimi", None, "yonetici"),
-        ("fen.isleri", "Fen İşleri Müdürlüğü", "Fen İşleri Müdürlüğü", "birim"),
-        ("su.idaresi", "Su ve Kanalizasyon İdaresi", "Su ve Kanalizasyon İdaresi", "birim"),
-        ("elektrik", "Elektrik / Aydınlatma Birimi", "Elektrik / Aydınlatma Birimi", "birim")]
+# Belediyede tek memur: tüm birimlerin işlerini görür ve kapatır. Birime özel hesap gerekirse
+# --birim ile ayrıca eklenir (o hesap yalnızca kendi birimini görür).
+DEMO = [("memur", "Belediye Memuru", None, "yonetici")]
 ENV = Path(__file__).resolve().parents[2] / ".env"
 
 
@@ -42,7 +41,7 @@ if __name__ == "__main__":
         sifre = _demo_sifresi()
         for k, ad, birim, rol in DEMO:
             hesaplar.personel_ekle(k, ad, sifre, birim, rol)
-        print("Demo personel hesapları hazır:", ", ".join(k for k, *_ in DEMO), "(şifre: .env > DEMO_PERSONEL_SIFRESI)")
+        print("Demo personel hesabı hazır:", ", ".join(k for k, *_ in DEMO), "(şifre: .env > DEMO_PERSONEL_SIFRESI)")
     else:
         if not (a.kullanici and a.ad and os.getenv("PERSONEL_SIFRE")):
             p.error("kullanici, ad ve PERSONEL_SIFRE ortam değişkeni gerekli")
