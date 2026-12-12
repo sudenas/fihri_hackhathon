@@ -16,6 +16,7 @@ PostGIS kümeleme → 0–100 öncelik skoru → birim kuyruğu ve bildirim → 
 | `scripts/notebook_olustur.py` | Yukarıdakileri gömerek Colab notebook'unu üretir |
 | `notebooks/egitim_colab.ipynb` | **Colab'da çalıştırılacak dosya** |
 | `models/` | Eğitilmiş `best.pt` buraya konacak |
+| `nlp/` | Kişi 2 (Ahmet): aciliyet puanı (ince ayarlı BERTurk + kural katmanı) ve metin-fotoğraf çelişkisi. Ayrıntı: `nlp/README.md` |
 | `backend/`, `frontend/`, `db/` | Adım 3–5 (FastAPI, React+Leaflet, PostGIS) – sırada |
 
 ## Sınıflar
