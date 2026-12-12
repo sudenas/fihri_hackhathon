@@ -17,7 +17,7 @@ _KUME_ALANLARI = """
     id, kategori, sinif, birim, ST_Y(merkez::geometry) AS enlem, ST_X(merkez::geometry) AS boylam,
     bildirim_sayisi, hasar_siddeti_puani, aciliyet_puani, kritik_yakinlik_puani,
     oncelik_skoru, oncelik_seviyesi, tadilat_talimati, kok_neden_uyarilari, durum,
-    olusturma_zamani, guncelleme_zamani
+    olusturma_zamani, guncelleme_zamani, cozulme_zamani, cozum_notu, onceki_kume_id
 """
 
 
@@ -69,7 +69,7 @@ def kume_detay(kume_id):
             """
             SELECT id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani, tadilat_talimati,
                    hasar_siddeti_puani, aciliyet_puani, risk_ifadeleri, celiski,
-                   celiski_aciklama, derinlik, sahte_kontrol,
+                   celiski_aciklama, derinlik, sahte_kontrol, bildirim_izni, bildirim_gonderildi,
                    ST_Y(konum::geometry) AS enlem, ST_X(konum::geometry) AS boylam, olusturma_zamani
             FROM ihbarlar WHERE kume_id = %s ORDER BY olusturma_zamani, id
             """,

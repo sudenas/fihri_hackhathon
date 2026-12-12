@@ -162,8 +162,8 @@ def _yeni_kume_ac(cur, ihbar, kategori, birim):
     cur.execute(
         """
         INSERT INTO kumeler (kategori, sinif, birim, merkez, bildirim_sayisi,
-                             hasar_siddeti_puani, aciliyet_puani, tadilat_talimati)
-        VALUES (%s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, 1, %s, %s, %s)
+                             hasar_siddeti_puani, aciliyet_puani, tadilat_talimati, onceki_kume_id)
+        VALUES (%s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, 1, %s, %s, %s, %s)
         RETURNING id
         """,
         (
@@ -175,6 +175,7 @@ def _yeni_kume_ac(cur, ihbar, kategori, birim):
             ihbar.get("hasar_siddeti_puani", 0),
             ihbar.get("aciliyet_puani", 0),
             ihbar.get("tadilat_talimati"),
+            ihbar.get("onceki_kume_id"),
         ),
     )
     return cur.fetchone()[0]
@@ -221,8 +222,9 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
         """
         INSERT INTO ihbarlar (kume_id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani,
                               tadilat_talimati, hasar_siddeti_puani, aciliyet_puani,
-                              risk_ifadeleri, celiski, celiski_aciklama, derinlik, sahte_kontrol, konum)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                              risk_ifadeleri, celiski, celiski_aciklama, derinlik, sahte_kontrol,
+                              telefon, bildirim_izni, konum)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography)
         RETURNING id
         """,
@@ -242,6 +244,8 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
             ihbar.get("celiski_aciklama") or None,
             json.dumps(ihbar["derinlik"]) if ihbar.get("derinlik") else None,
             json.dumps(ihbar["sahte_kontrol"]) if ihbar.get("sahte_kontrol") else None,
+            ihbar.get("telefon") if ihbar.get("bildirim_izni") else None,
+            bool(ihbar.get("bildirim_izni") and ihbar.get("telefon")),
             ihbar["boylam"],
             ihbar["enlem"],
         ),

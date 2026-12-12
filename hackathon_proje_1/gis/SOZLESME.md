@@ -149,3 +149,12 @@ python demo_verisi.py                # isteğe bağlı: 32 demo ihbar (tablolar�
 uvicorn api:app --reload --port 8000 # belgeler: /docs, harita: /harita
 ```
 Demo ilçesi Karabük merkez. Bu alanın dışındaki ihbarlar da çalışır, yalnızca yakınlık puanları 0 olur.
+
+
+## Düzeltildi akışı (gis/cozum.py, init/04_cozum_bildirim.sql)
+
+- `kumeyi_coz(kume_id, cozum_notu)`: kümeyi kapatır (`durum='kapali'`, `cozulme_zamani=now()`), telefon bırakıp izin veren ve henüz bildirim almamış ihbarları döndürür. Küme yoksa `None`.
+- `bildirim_gonderildi_isaretle(ihbar_idleri)`: `ihbarlar.bildirim_gonderildi` doldurulur.
+- `yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=15)`: aynı kategoride, yakında, son 14 günde düzeltilmiş en yeni küme ya da `None`.
+- Yeni ihbar alanları: `telefon` (yalnızca `bildirim_izni` true ise saklanır), `bildirim_izni`, `onceki_kume_id` (yeni kümeye yazılır).
+- Panel sorguları telefonu **okumaz**; yalnızca `bildirim_izni` ve `bildirim_gonderildi` döner.
