@@ -73,7 +73,7 @@ export default function AnalizPaneli({ onKapat }) {
     <div className="modal-arka" onClick={onKapat}>
       <div className="modal analiz-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Dönem analizi">
         <div className="modal-ust">
-          <h2>📊 {gun === 7 ? 'Haftalık' : `${gun} günlük`} analiz</h2>
+          <h2>{gun === 7 ? 'Haftalık' : `${gun} günlük`} analiz</h2>
           <div className="gun-secici">
             {[7, 30].map((g) => <button key={g} className={g === gun ? 'aktif' : ''} onClick={() => setGun(g)}>{g} gün</button>)}
           </div>
