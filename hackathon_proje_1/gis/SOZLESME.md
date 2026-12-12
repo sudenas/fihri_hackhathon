@@ -91,7 +91,9 @@ Aralık dışı değer (ör. 20) gönderilirse istek reddedilir (aşağıya bak�
 | Kritik yakınlık | 0–20 | en yakın hastane/okul/itfaiye (≤50 m: 20 … ≤500 m: 5), ana yol üstü 5–10 |
 | Aciliyet | 0–15 | kümedeki en yüksek `aciliyet_puani` |
 
-- Öncelik seviyeleri: **P1 ≥ 75**, **P2 50–74**, **P3 < 50**.
+- Öncelik seviyeleri: **P1 ≥ 75**, **P2 50–74**, **P3 < 50**. İstisna (#20): `elektrik_arizasi` ve `cukur_derin_cokme`
+  her zaman anında bildirim gönderdiği için skoru 50'nin altında olsa da en az **P2** (Öncelikli) olur;
+  panelde "Planlı" görünüp "Anında bildirim gönderildi" demez. Skor değişmez, yalnızca seviye.
 - `bildirim_gonder`: skor 75 ve üstündeyse, ya da sınıf `elektrik_arizasi` veya `cukur_derin_cokme` ise (skor ne olursa olsun) true.
 - Kök neden uyarısı: bir çukurun 20 m yakınında açık su arızası varsa çukura "Önce SKİ kontrolü" uyarısı yazılır.
 - Not: `celiski`, `risk_ifadeleri` ve `guven` şu an skoru **etkilemiyor**, yalnızca kaydediliyor ve panelde gösteriliyor.
@@ -160,6 +162,17 @@ Demo ilçesi Karabük merkez. Bu alanın dışındaki ihbarlar da çalışır, y
 - Yeni ihbar alanları: `telefon` (yalnızca `bildirim_izni` true ise saklanır), `bildirim_izni`, `onceki_kume_id` (yeni kümeye yazılır).
 - Liste/detay çıktısına eklenenler: `cozulme_zamani`, `cozum_notu`, `onceki_kume_id`, `onceki_cozulme_zamani`, `telefon_sayisi`; ihbar satırlarında `telefon_var`, `bildirim_gonderildi`. **Numaranın kendisi hiçbir panel çıktısında yok.**
 - `kumeleri_listele(durum='kapali')` `cozulme_zamani DESC` sıralı.
+
+Backend uçları (panel `frontend/src/api.js` bu adları kullanır; parantez içindekiler eski adlardır, hâlâ çalışır):
+
+| Uç | Gövde | Yanıt |
+|---|---|---|
+| `POST /ihbar` | ek form alanları `telefon`, `bildirim_izni` | yakında düzeltilmiş yer varsa `durum:"soru"` + `soru`, `duzeltme_tarihi`, `secenekler{evet,hayir,emin_degilim}`, `mesafe_m`; EXIF tarihi düzeltmeden eskiyse doğrudan `durum:"eski_goruntu"` |
+| `POST /ihbar/{no}/yanit` (`/onay` `{sonra_mi}`) | `{"cevap": "evet" \| "hayir" \| "emin_degilim"}` | evet → `iletildi` (yeni küme `onceki_kume_id` ile), hayir → `eski_goruntu`, emin_degilim → `inceleme`; 30 dk sonra 404 |
+| `POST /panel/kume/{id}/duzeltildi` (`/cozuldu` `{not}`) | `{"cozum_notu": "..."}` (isteğe bağlı) | `{kume_id, durum:"kapali", cozulme_zamani, zaten_kapaliydi, bildirim_gonderilen, sms_metni}`; ikinci basışta `zaten_kapaliydi:true`, SMS tekrar gitmez; küme yoksa 404 |
+| `GET /panel/sms-kuyrugu` | | demo SMS'leri, numaralar maskeli |
+
+SMS metni: `Karabük Belediyesi: Bildirdiğiniz {arıza türü} giderildi. Teşekkür ederiz.`
 
 
 ## Kamera incelemesi (gis/kamera.py, init/05_kaynak.sql)

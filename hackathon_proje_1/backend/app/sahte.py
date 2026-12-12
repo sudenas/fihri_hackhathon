@@ -52,8 +52,10 @@ def _skor(k):
     return min(100, s)
 
 
-def _seviye(s):
-    return "P1" if s >= 75 else ("P2" if s >= 50 else "P3")
+def _seviye(s, aninda=False):
+    """gis/kumeleme.py > oncelik_seviyesi ile aynı: anında bildirim giden sınıflar en az P2 (#20)."""
+    seviye = "P1" if s >= 75 else ("P2" if s >= 50 else "P3")
+    return "P2" if seviye == "P3" and aninda else seviye
 
 
 def kaydet_ve_kumele(ihbar):
@@ -93,7 +95,7 @@ def kaydet_ve_kumele(ihbar):
                         uyari.append(f"Önce SKİ kontrolü: {d:.0f} m yakında açık su arızası (küme {s['kume_id']})")
         k["kok_neden_uyarilari"] = uyari
         k["oncelik_skoru"] = _skor(k)
-        k["oncelik_seviyesi"] = _seviye(k["oncelik_skoru"])
+        k["oncelik_seviyesi"] = _seviye(k["oncelik_skoru"], bool(k.get("aninda_bildirim")))
         k["bildirim_gonder"] = k["oncelik_skoru"] >= 75 or bool(k.get("aninda_bildirim"))
         return {**_ozet(k), "yeni_mi": yeni, "kaynak": "sahte"}
 
