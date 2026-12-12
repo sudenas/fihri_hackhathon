@@ -17,10 +17,10 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Security, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import APIKeyHeader
 
-from . import ayarlar, derinlik, goruntu, moduller
+from . import ayarlar, derinlik, goruntu, moduller, sahte
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
@@ -40,6 +40,17 @@ async def omur(_app):
         log.info("Aciliyet modülü hazır: %s (%s)", moduller.ACILIYET_KAYNAK, kaynak)
     except Exception:
         log.exception("Aciliyet modülü ısıtılamadı")
+    # Veritabanı (#10): ulaşılamıyorsa demo durmasın, sahte kümelemeye geç; ulaşılıyorsa geçişleri uygula
+    db = moduller.veritabani_var()
+    if db is False:
+        moduller.sahteye_gec("veritabanı yok")
+    elif db:
+        try:
+            uygulanan = moduller.gecisleri_uygula()
+            if uygulanan:
+                log.info("Veritabanı geçişleri uygulandı: %s", ", ".join(uygulanan))
+        except Exception:
+            log.exception("Veritabanı geçişleri uygulanamadı")
     yield
 
 
@@ -53,8 +64,23 @@ KATEGORI_ADI = {"cukur": "Yol çukuru", "su_arizasi": "Su arızası",
                 "elektrik_arizasi": "Elektrik / aydınlatma arızası",
                 "kaldirim_tabela_hasari": "Kaldırım / tabela hasarı"}
 
-# Vatandaşın gönderdiği tam analiz sonuçları (panel ayrıntısı için). Kişi 3'ün DB'si gelince oraya taşınabilir.
+# Vatandaşın gönderdiği tam analiz sonuçları (panel ayrıntısı ve inceleme listesi için). Bellekte tutulur.
 _analizler = {}
+TEKRAR_KONTROL_SAYISI = 500  # sahte ihbar kontrolünde karşılaştırılan son fotoğraf sayısı
+
+
+def _veritabani_hatasi_mi(e):
+    return type(e).__module__.split(".")[0] == "psycopg2"
+
+
+@app.exception_handler(Exception)
+async def beklenmeyen_hata(request, e):
+    """Panel uçlarında veritabanı hatası 500 yerine anlaşılır 503 döner (#10)."""
+    if _veritabani_hatasi_mi(e):
+        log.error("Veritabanı hatası (%s): %s", request.url.path, str(e).strip().splitlines()[0])
+        return JSONResponse({"detail": "Veritabanına şu an ulaşılamıyor."}, status_code=503)
+    log.exception("Beklenmeyen hata: %s", request.url.path)
+    return JSONResponse({"detail": "Beklenmeyen bir hata oluştu."}, status_code=500)
 
 # ---------------- panel koruması ----------------
 _anahtar_basligi = APIKeyHeader(name="X-Panel-Anahtari", auto_error=False)
@@ -74,7 +100,10 @@ def panel_yetkisi(anahtar: str | None = Security(_anahtar_basligi)):
 def saglik():
     return {"durum": "ok", "model_var": ayarlar.MODEL_YOLU.exists(),
             "derinlik_aktif": ayarlar.DERINLIK_AKTIF, "panel_korumali": bool(ayarlar.PANEL_ANAHTARI),
-            "aciliyet_kaynak": moduller.ACILIYET_KAYNAK, "gis_kaynak": moduller.GIS_KAYNAK}
+            "aciliyet_kaynak": moduller.ACILIYET_KAYNAK, "gis_kaynak": moduller.GIS_KAYNAK,
+            "veritabani": moduller.veritabani_var(),
+            "sahte_ihbar_kontrolu": moduller.sahte_ihbar_kontrol is not None,
+            "inceleme_bekleyen": sum(1 for k in _analizler.values() if k["kume"] is None)}
 
 
 # ---------------- vatandaş ----------------
@@ -106,10 +135,27 @@ def ihbar_olustur(foto: UploadFile = File(...),
         raise HTTPException(422, "Fotoğraf işlenemedi. Lütfen başka bir fotoğraf deneyin.")
 
     ana = g["ana_tespit"]
-    a = moduller.aciliyet(aciklama, ana["sinif"] if ana else None)
+    try:
+        a = moduller.aciliyet(aciklama, ana["sinif"] if ana else None)
+    except Exception:
+        log.exception("Aciliyet analizi başarısız; sahte modülle devam")
+        a = sahte.aciliyet(aciklama, ana["sinif"] if ana else None)
     zaman = datetime.now(timezone.utc).isoformat()
-    kume = None
-    if ana is not None:
+
+    # Sahte / tekrar ihbar kontrolü (#12). Vatandaşa gösterilmez, cezalandırmaz; panelde bilgi olarak durur.
+    sahte_kontrol = None
+    if moduller.sahte_ihbar_kontrol is not None:
+        try:
+            onceki = [k["sahte_kontrol"]["foto_hash"] for k in list(_analizler.values())[-TEKRAR_KONTROL_SAYISI:]
+                      if k.get("sahte_kontrol")]
+            sahte_kontrol = moduller.sahte_ihbar_kontrol(yol, enlem, boylam, onceki)
+        except Exception:
+            log.exception("Sahte ihbar kontrolü başarısız")
+
+    kume, inceleme_nedeni = None, None
+    if ana is None:
+        inceleme_nedeni = "tespit_yok"
+    else:
         ihbar = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
                  "aciklama": aciklama, "foto_url": foto_url,
                  "sinif": ana["sinif"], "ana_kategori": ana["ana_kategori"], "birim": ana["birim"],
@@ -120,13 +166,25 @@ def ihbar_olustur(foto: UploadFile = File(...),
                  "tadilat_talimati": ana.get("tadilat_talimati"), "derinlik": ana.get("derinlik"),
                  "aciliyet_puani": a["aciliyet_puani"], "risk_ifadeleri": a.get("risk_ifadeleri", []),
                  "celiski": a["celiski"],
-                 "celiski_aciklama": a.get("celiski_aciklama", "")}
-        kume = moduller.kaydet_ve_kumele(ihbar)
+                 "celiski_aciklama": a.get("celiski_aciklama", ""),
+                 "sahte_kontrol": sahte_kontrol}
+        try:
+            kume = moduller.kaydet_ve_kumele(ihbar)
+        except Exception:
+            # Vatandaş asla 500 görmez (#10): ihbar inceleme listesinde kalır, panelde görünür.
+            log.exception("Kümeleme/kayıt başarısız; ihbar inceleme listesine alındı")
+            inceleme_nedeni = "kayit_hatasi"
 
     _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
                             "aciklama": aciklama, "foto_url": foto_url, "goruntu": g,
-                            "aciliyet": a, "kume": kume}
+                            "aciliyet": a, "sahte_kontrol": sahte_kontrol, "kume": kume,
+                            "inceleme_nedeni": inceleme_nedeni}
 
+    if inceleme_nedeni == "kayit_hatasi":
+        return {"ihbar_no": ihbar_id, "durum": "inceleme",
+                "kategori": KATEGORI_ADI.get(ana["ana_kategori"], ana["ana_kategori"]),
+                "birim": ana["birim"],
+                "mesaj": "İhbarınız alındı. Ekiplerimiz en kısa sürede inceleyecek. Teşekkür ederiz."}
     if ana is None:
         return {"ihbar_no": ihbar_id, "durum": "inceleme",
                 "mesaj": "İhbarınız alındı. Fotoğrafta arıza otomatik tespit edilemedi; ekiplerimiz elle inceleyecek."}
@@ -172,6 +230,22 @@ def harita():
     if not yol.is_file():
         raise HTTPException(404, "gis/harita.html yok.")
     return FileResponse(yol)
+
+
+@app.get("/panel/inceleme", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def inceleme_bekleyenler():
+    """Kümeye düşmeyen ihbarlar (#11): fotoğrafta tespit yok ya da kayıt hatası. En yeni önce.
+
+    Bellekte tutulur; sunucu yeniden başlayınca boşalır.
+    """
+    ks = [k for k in _analizler.values() if k["kume"] is None]
+    ks.sort(key=lambda k: k["zaman"], reverse=True)
+    return [{"ihbar_id": k["ihbar_id"], "zaman": k["zaman"], "enlem": k["enlem"], "boylam": k["boylam"],
+             "aciklama": k["aciklama"], "foto_url": k["foto_url"],
+             "inceleme_nedeni": k.get("inceleme_nedeni"),
+             "aciliyet": {a: k["aciliyet"].get(a) for a in
+                          ("aciliyet_puani", "seviye", "risk_ifadeleri", "celiski", "celiski_aciklama")},
+             "sahte_kontrol": k.get("sahte_kontrol")} for k in ks]
 
 
 @app.get("/panel/ihbar/{ihbar_id}", tags=["panel"], dependencies=[Depends(panel_yetkisi)])

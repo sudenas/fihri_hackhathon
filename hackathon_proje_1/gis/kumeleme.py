@@ -221,8 +221,8 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
         """
         INSERT INTO ihbarlar (kume_id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani,
                               tadilat_talimati, hasar_siddeti_puani, aciliyet_puani,
-                              risk_ifadeleri, celiski, celiski_aciklama, derinlik, konum)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                              risk_ifadeleri, celiski, celiski_aciklama, derinlik, sahte_kontrol, konum)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography)
         RETURNING id
         """,
@@ -241,6 +241,7 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
             ihbar.get("celiski", False),
             ihbar.get("celiski_aciklama") or None,
             json.dumps(ihbar["derinlik"]) if ihbar.get("derinlik") else None,
+            json.dumps(ihbar["sahte_kontrol"]) if ihbar.get("sahte_kontrol") else None,
             ihbar["boylam"],
             ihbar["enlem"],
         ),
