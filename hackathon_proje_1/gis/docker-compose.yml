@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: kentgozu_db
+    environment:
+      POSTGRES_USER: kentgozu
+      POSTGRES_PASSWORD: kentgozu
+      POSTGRES_DB: kentgozu
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d
+
+volumes:
+  pgdata:

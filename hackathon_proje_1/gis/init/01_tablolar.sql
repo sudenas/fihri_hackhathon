@@ -1,0 +1,58 @@
+-- KentGözü veritabanı tabloları (Kişi 3: mekânsal katman)
+-- Konumlar geography(Point, 4326) tipinde: enlem/boylam (WGS84).
+-- geography tipi sayesinde ST_DWithin ve ST_Distance doğrudan METRE ile çalışır.
+
+CREATE EXTENSION IF NOT EXISTS postgis;
+
+-- Olay kümeleri: aynı arızayı bildiren yakın ihbarlar tek kümede toplanır.
+CREATE TABLE IF NOT EXISTS kumeler (
+    id                    SERIAL PRIMARY KEY,
+    kategori              TEXT NOT NULL,          -- cukur | su | elektrik | kaldirim_tabela
+    sinif                 TEXT NOT NULL,          -- kümedeki en ağır YOLO sınıfı
+    birim                 TEXT NOT NULL,          -- Fen İşleri / Su ve Kanalizasyon / Elektrik
+    merkez                GEOGRAPHY(Point, 4326) NOT NULL,
+    bildirim_sayisi       INTEGER NOT NULL DEFAULT 1,
+    hasar_siddeti_puani   INTEGER NOT NULL DEFAULT 0,   -- 0-40
+    aciliyet_puani        INTEGER NOT NULL DEFAULT 0,   -- 0-15
+    kritik_yakinlik_puani INTEGER NOT NULL DEFAULT 0,   -- 0-20
+    oncelik_skoru         INTEGER NOT NULL DEFAULT 0,   -- 0-100
+    oncelik_seviyesi      TEXT NOT NULL DEFAULT 'P3',   -- P1 | P2 | P3
+    tadilat_talimati      TEXT,
+    kok_neden_uyarilari   TEXT[] NOT NULL DEFAULT '{}',
+    durum                 TEXT NOT NULL DEFAULT 'acik', -- acik | kapali
+    olusturma_zamani      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    guncelleme_zamani     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Her vatandaş bildirimi bir satır.
+CREATE TABLE IF NOT EXISTS ihbarlar (
+    id                  SERIAL PRIMARY KEY,
+    kume_id             INTEGER REFERENCES kumeler(id) ON DELETE SET NULL,
+    foto_yolu           TEXT,
+    aciklama            TEXT,
+    sinif               TEXT NOT NULL,
+    guven               REAL,
+    bbox                JSONB,                  -- [x1, y1, x2, y2]
+    alan_orani          REAL,
+    tadilat_talimati    TEXT,
+    hasar_siddeti_puani INTEGER NOT NULL DEFAULT 0,
+    aciliyet_puani      INTEGER NOT NULL DEFAULT 0,
+    risk_ifadeleri      TEXT[] NOT NULL DEFAULT '{}',
+    celiski             BOOLEAN NOT NULL DEFAULT FALSE,
+    konum               GEOGRAPHY(Point, 4326) NOT NULL,
+    olusturma_zamani    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- OSM'den gelen hastane, okul, itfaiye ve ana yollar (4. adımda doldurulacak).
+CREATE TABLE IF NOT EXISTS kritik_noktalar (
+    id   SERIAL PRIMARY KEY,
+    tur  TEXT NOT NULL,                         -- hastane | okul | itfaiye | ana_yol
+    ad   TEXT,
+    geom GEOGRAPHY(Geometry, 4326) NOT NULL     -- nokta veya çizgi (yol)
+);
+
+-- Mekânsal indeksler: 15 m ve mesafe sorgularını hızlandırır.
+CREATE INDEX IF NOT EXISTS idx_kumeler_merkez      ON kumeler USING GIST (merkez);
+CREATE INDEX IF NOT EXISTS idx_ihbarlar_konum      ON ihbarlar USING GIST (konum);
+CREATE INDEX IF NOT EXISTS idx_kritik_noktalar_geom ON kritik_noktalar USING GIST (geom);
+CREATE INDEX IF NOT EXISTS idx_kumeler_acik        ON kumeler (kategori, durum);

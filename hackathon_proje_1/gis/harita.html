@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KentGözü · Arıza Haritası</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --p1: #c8102e; --p2: #e8740c; --p3: #c9a400; --su: #1f6fd1;
+    --zemin: #f6f7f9; --kart: #fff; --cizgi: #e3e6ea; --yazi: #1d232b; --soluk: #66707c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--yazi);
+         display: grid; grid-template-columns: 360px 1fr; height: 100vh; }
+  aside { background: var(--zemin); border-right: 1px solid var(--cizgi); display: flex; flex-direction: column; min-height: 0; }
+  header { padding: 14px 16px 10px; border-bottom: 1px solid var(--cizgi); background: var(--kart); }
+  h1 { font-size: 17px; margin: 0 0 8px; }
+  h1 span { color: var(--soluk); font-weight: 400; }
+  .filtreler { display: flex; gap: 6px; flex-wrap: wrap; }
+  select { font: inherit; padding: 4px 6px; border: 1px solid var(--cizgi); border-radius: 6px; background: #fff; }
+  .seviye-sec label { margin-right: 6px; cursor: pointer; user-select: none; }
+  .ozet { margin-top: 8px; color: var(--soluk); font-size: 13px; }
+  #liste { overflow-y: auto; flex: 1; padding: 8px; }
+  .kart { background: var(--kart); border: 1px solid var(--cizgi); border-left: 4px solid var(--renk);
+          border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+  .kart:hover, .kart.secili { box-shadow: 0 0 0 2px var(--renk); }
+  .kart .ust { display: flex; justify-content: space-between; align-items: baseline; }
+  .rozet { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #fff; background: var(--renk);
+           font-weight: 600; font-size: 12px; }
+  .skor { font-weight: 700; font-size: 16px; }
+  .alt { color: var(--soluk); font-size: 12px; margin-top: 2px; }
+  .uyari { color: var(--su); font-size: 12px; margin-top: 3px; font-weight: 600; }
+  .bildir { color: var(--p1); font-size: 12px; font-weight: 600; }
+  #detay { border-top: 1px solid var(--cizgi); background: var(--kart); padding: 12px 16px; max-height: 45%; overflow-y: auto; display: none; }
+  #detay h2 { font-size: 15px; margin: 0 0 6px; }
+  #detay .kapat { float: right; border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--soluk); }
+  .puanlar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0; }
+  .puanlar div { background: var(--zemin); border-radius: 6px; padding: 4px; text-align: center; font-size: 11px; color: var(--soluk); }
+  .puanlar b { display: block; font-size: 15px; color: var(--yazi); }
+  .ihbar { border-top: 1px dashed var(--cizgi); padding: 6px 0; font-size: 13px; }
+  .ihbar .alt { margin: 0; }
+  #harita { height: 100vh; }
+  .lejant { background: #fff; padding: 8px 10px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.25); font-size: 12px; line-height: 1.7; }
+  .lejant i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .hata { padding: 16px; color: var(--p1); }
+  @media (max-width: 800px) { body { grid-template-columns: 1fr; grid-template-rows: 50vh 50vh; } #harita { height: 50vh; } }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>KentGözü <span>· Arıza Haritası</span></h1>
+    <div class="filtreler">
+      <select id="birim">
+        <option value="">Tüm birimler</option>
+        <option>Fen İşleri Müdürlüğü</option>
+        <option>Su ve Kanalizasyon İdaresi</option>
+        <option>Elektrik / Aydınlatma Birimi</option>
+      </select>
+      <span class="seviye-sec">
+        <label><input type="checkbox" value="P1" checked> P1</label>
+        <label><input type="checkbox" value="P2" checked> P2</label>
+        <label><input type="checkbox" value="P3" checked> P3</label>
+      </span>
+    </div>
+    <div class="ozet" id="ozet">Yükleniyor…</div>
+  </header>
+  <div id="liste"></div>
+  <div id="detay"></div>
+</aside>
+<div id="harita"></div>
+
+<script>
+// /harita ya da /gis/harita gibi bir ön ekle sunulabilir; dosya olarak açılırsa yerel API
+const API = location.protocol.startsWith("http") ? location.pathname.replace(/\/harita\/?$/, "") : "http://localhost:8000";
+const RENK = { P1: "#c8102e", P2: "#e8740c", P3: "#c9a400" };
+const SINIF_AD = {
+  cukur_yuzeysel: "Yüzeysel çukur", cukur_orta: "Orta çukur", cukur_derin_cokme: "Derin çukur / çökme",
+  su_arizasi: "Su arızası", elektrik_arizasi: "Elektrik arızası", kaldirim_tabela_hasari: "Kaldırım / tabela hasarı",
+};
+const BILDIR_HER_ZAMAN = new Set(["elektrik_arizasi", "cukur_derin_cokme"]);
+
+const kacis = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const getir = yol => fetch(API + yol).then(r => { if (!r.ok) throw new Error(`${yol}: ${r.status}`); return r.json(); });
+
+const harita = L.map("harita").setView([41.2061, 32.6204], 14);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap katkıcıları",
+}).addTo(harita);
+
+const bolgeKatmani = L.layerGroup().addTo(harita);
+const kritikKatmani = L.layerGroup().addTo(harita);
+const kumeKatmani = L.layerGroup().addTo(harita);
+const isaretler = new Map();
+let seciliId = null;
+let ilkYukleme = true;
+
+const lejant = L.control({ position: "bottomright" });
+lejant.onAdd = () => {
+  const d = L.DomUtil.create("div", "lejant");
+  d.innerHTML = `<i style="background:${RENK.P1}"></i>P1 (≥75)<br><i style="background:${RENK.P2}"></i>P2 (50–74)<br>
+    <i style="background:${RENK.P3}"></i>P3 (&lt;50)<br><i style="background:#fff;border:3px solid #1f6fd1"></i>Kök neden uyarısı<br>
+    <i style="background:rgba(200,16,46,.15);border:1px dashed #c8102e;border-radius:3px"></i>Yoğun arıza bölgesi<br>
+    🏥 Hastane &nbsp; 🏫 Okul &nbsp; 🚒 İtfaiye<br><span style="color:#66707c">Daire büyüklüğü = bildirim sayısı</span>`;
+  return d;
+};
+lejant.addTo(harita);
+
+const SIMGE = { hastane: "🏥", okul: "🏫", itfaiye: "🚒" };
+getir("/kritik-noktalar").then(gj => {
+  L.geoJSON(gj, {
+    pointToLayer: (f, ll) => L.marker(ll, {
+      icon: L.divIcon({ className: "", html: `<span style="font-size:16px;opacity:.85">${SIMGE[f.properties.tur] || "📍"}</span>`, iconSize: [18, 18] }),
+      zIndexOffset: -1000,
+    }).bindTooltip(kacis(f.properties.ad || f.properties.tur)),
+  }).addTo(kritikKatmani);
+}).catch(console.error);
+
+function seviyeler() {
+  return new Set([...document.querySelectorAll(".seviye-sec input:checked")].map(i => i.value));
+}
+
+async function yenile() {
+  const birim = document.getElementById("birim").value;
+  const q = birim ? "?birim=" + encodeURIComponent(birim) : "";
+  let kumeler, bolgeler;
+  try {
+    [kumeler, bolgeler] = await Promise.all([getir("/kumeler" + q), getir("/yogun-bolgeler" + q)]);
+  } catch (e) {
+    document.getElementById("liste").innerHTML = `<div class="hata">API'ye ulaşılamadı (${kacis(e.message)}).<br>
+      gis/ klasöründe <code>uvicorn api:app --port 8000</code> çalışıyor mu?</div>`;
+    document.getElementById("ozet").textContent = "";
+    return;
+  }
+  const secili = seviyeler();
+  kumeler = kumeler.filter(k => secili.has(k.oncelik_seviyesi));
+
+  bolgeKatmani.clearLayers();
+  L.geoJSON(bolgeler, {
+    style: { color: RENK.P1, weight: 1.5, dashArray: "5 4", fillColor: RENK.P1, fillOpacity: 0.1 },
+    onEachFeature: (f, l) => {
+      const p = f.properties;
+      const kat = Object.entries(p.kategoriler).map(([k, n]) => `${n} ${k.replace("_", "/")}`).join(", ");
+      l.bindTooltip(`<b>Yoğun arıza bölgesi</b><br>${p.ariza_sayisi} arıza · ${p.bildirim_sayisi} bildirim<br>${kacis(kat)}`);
+    },
+  }).addTo(bolgeKatmani);
+
+  kumeKatmani.clearLayers();
+  isaretler.clear();
+  for (const k of kumeler) {
+    const renk = RENK[k.oncelik_seviyesi];
+    const uyari = k.kok_neden_uyarilari.length > 0;
+    const m = L.circleMarker([k.enlem, k.boylam], {
+      radius: 7 + Math.min(k.bildirim_sayisi, 6) * 2,
+      color: uyari ? "#1f6fd1" : "#fff", weight: uyari ? 4 : 2,
+      fillColor: renk, fillOpacity: 0.9,
+    }).bindTooltip(`<b>${k.oncelik_seviyesi} · ${k.oncelik_skoru}</b> ${kacis(SINIF_AD[k.sinif])}<br>${k.bildirim_sayisi} bildirim`)
+      .on("click", () => detayGoster(k.id));
+    m.addTo(kumeKatmani);
+    isaretler.set(k.id, m);
+  }
+
+  if (ilkYukleme && kumeler.length) {
+    harita.fitBounds(L.latLngBounds(kumeler.map(k => [k.enlem, k.boylam])), { padding: [40, 40] });
+    ilkYukleme = false;
+    const hash = location.hash.match(/kume=(\d+)/);
+    if (hash) setTimeout(() => detayGoster(Number(hash[1])), 0);
+  }
+
+  const p1 = kumeler.filter(k => k.oncelik_seviyesi === "P1").length;
+  const bildirim = kumeler.reduce((t, k) => t + k.bildirim_sayisi, 0);
+  document.getElementById("ozet").textContent =
+    `${kumeler.length} açık arıza · ${bildirim} bildirim · ${p1} P1 · ${bolgeler.features.length} yoğun bölge`;
+
+  document.getElementById("liste").innerHTML = kumeler.map(k => `
+    <div class="kart${k.id === seciliId ? " secili" : ""}" data-id="${k.id}" style="--renk:${RENK[k.oncelik_seviyesi]}">
+      <div class="ust"><span><span class="rozet">${k.oncelik_seviyesi}</span> ${kacis(SINIF_AD[k.sinif])}</span>
+        <span class="skor">${k.oncelik_skoru}</span></div>
+      <div class="alt">#${k.id} · ${kacis(k.birim)} · ${k.bildirim_sayisi} bildirim</div>
+      ${k.kok_neden_uyarilari.map(u => `<div class="uyari">⚠ ${kacis(u)}</div>`).join("")}
+      ${k.oncelik_skoru >= 75 || BILDIR_HER_ZAMAN.has(k.sinif) ? `<div class="bildir">● Birime bildirim gönderildi</div>` : ""}
+    </div>`).join("") || `<div class="alt" style="padding:12px">Bu filtrede açık arıza yok.</div>`;
+}
+
+document.getElementById("liste").addEventListener("click", e => {
+  const kart = e.target.closest(".kart");
+  if (kart) detayGoster(Number(kart.dataset.id));
+});
+
+async function detayGoster(id) {
+  seciliId = id;
+  document.querySelectorAll(".kart").forEach(el => el.classList.toggle("secili", Number(el.dataset.id) === id));
+  document.querySelector(`.kart[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+  const m = isaretler.get(id);
+  if (m) harita.setView(m.getLatLng(), Math.max(harita.getZoom(), 17));
+
+  history.replaceState(null, "", `#kume=${id}`);
+  let k;
+  try { k = await getir(`/kume/${id}`); } catch (e) { console.error(e); return; }
+  const yakin = k.en_yakin_kritik_nokta;
+  const el = document.getElementById("detay");
+  el.style.display = "block";
+  el.innerHTML = `
+    <button class="kapat" title="Kapat">×</button>
+    <h2><span class="rozet" style="--renk:${RENK[k.oncelik_seviyesi]}">${k.oncelik_seviyesi} · ${k.oncelik_skoru}</span>
+      ${kacis(SINIF_AD[k.sinif])} <span class="alt">#${k.id}</span></h2>
+    <div class="alt">${kacis(k.birim)}${yakin ? ` · ${SIMGE[yakin.tur] || ""} ${kacis(yakin.ad || yakin.tur)}: ${yakin.mesafe_m} m` : ""}</div>
+    ${k.kok_neden_uyarilari.map(u => `<div class="uyari">⚠ ${kacis(u)}</div>`).join("")}
+    <div class="puanlar">
+      <div><b>${k.hasar_siddeti_puani}</b>hasar /40</div>
+      <div><b>${Math.min(25, (k.bildirim_sayisi - 1) * 5)}</b>tekrar /25</div>
+      <div><b>${k.kritik_yakinlik_puani}</b>yakınlık /20</div>
+      <div><b>${k.aciliyet_puani}</b>aciliyet /15</div>
+    </div>
+    ${k.tadilat_talimati ? `<div><b>Tadilat:</b> ${kacis(k.tadilat_talimati)}</div>` : ""}
+    <div style="margin-top:8px"><b>Bildirimler (${k.ihbarlar.length})</b></div>
+    ${k.ihbarlar.map(i => `<div class="ihbar">“${kacis(i.aciklama)}”
+      <div class="alt">${kacis(SINIF_AD[i.sinif])}${i.guven != null ? ` · güven %${Math.round(i.guven * 100)}` : ""}
+        · ${new Date(i.olusturma_zamani).toLocaleString("tr-TR")}</div></div>`).join("")}`;
+  el.querySelector(".kapat").onclick = () => {
+    el.style.display = "none"; seciliId = null; history.replaceState(null, "", location.pathname);
+    document.querySelectorAll(".kart.secili").forEach(c => c.classList.remove("secili"));
+  };
+}
+
+document.getElementById("birim").addEventListener("change", yenile);
+document.querySelectorAll(".seviye-sec input").forEach(i => i.addEventListener("change", yenile));
+yenile();
+</script>
+</body>
+</html>
