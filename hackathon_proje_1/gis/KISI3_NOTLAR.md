@@ -60,7 +60,7 @@ kaydet_ve_kumele(ihbar) -> {
 9. [x] Kişi 1 için: GET /kumeler?birim= ve GET /kume/{id} uçlarının kullanacağı sorgu fonksiyonları (kumeleri_listele(birim), kume_detay(id)).
 
 Tüm adımlar tamam. Kişi 1'e verilecekler: `api.py` (router) ya da doğrudan `kumeleme.kaydet_ve_kumele`, `sorgular.kumeleri_listele`, `sorgular.kume_detay`, `yogun_bolgeler.yogun_bolgeler`.
-Kişi 1-2 için sözleşme notu: `SOZLESME.md` (alanlar, kim üretir, skor formülü, 422 örneği, entegrasyon). Açık konu: `hasar_siddeti_puani`'nı kimin/nasıl üreteceği Kişi 1 ile kararlaştırılacak (şimdilik sınıfa göre sabit tablo önerildi).
+Kişi 1-2 için sözleşme notu: `SOZLESME.md` (alanlar, kim üretir, skor formülü, 422 örneği, entegrasyon). `hasar_siddeti_puani`'nı Kişi 1 üretir (`scripts/cukur_karar.py` > SIDDET: 15/25/38/34/40/18); demo verisi aynı değerleri ve talimatları kullanır. Demo ihbarlarının fotoğrafı yok (foto_yolu None); Kişi 1 gerçek demo fotoğrafı koymayı önerdi.
 Sıfırdan kurulum: `docker compose up -d` -> `pip install -r requirements.txt` -> `python osm_kritik_noktalar.py yukle` -> `python demo_verisi.py`.
 
 Her adımdan sonra küçük bir test yaz ve çalıştır. Gereksiz dosya bırakma.
