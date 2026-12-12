@@ -83,7 +83,31 @@ const SINIF_AD = {
 const BILDIR_HER_ZAMAN = new Set(["elektrik_arizasi", "cukur_derin_cokme"]);
 
 const kacis = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const getir = yol => fetch(API + yol).then(r => { if (!r.ok) throw new Error(`${yol}: ${r.status}`); return r.json(); });
+// Backend'in /panel/harita adresinden açılınca istekler X-Panel-Anahtari başlığı ister.
+// Anahtar yalnızca bu sekmede (sessionStorage) tutulur; 401 gelirse sorulur.
+const anahtarAl = () => sessionStorage.getItem("panelAnahtari") || "";
+function anahtarSor() {
+  return new Promise(coz => {
+    const k = document.createElement("form");
+    k.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center";
+    k.innerHTML = `<div style="background:#fff;padding:18px 20px;border-radius:8px;font:14px system-ui;min-width:280px">
+      <b>Belediye paneli</b><p style="margin:8px 0">Panel anahtarını girin:</p>
+      <input type="password" style="width:100%;padding:6px;box-sizing:border-box" autofocus>
+      <button style="margin-top:10px;padding:6px 14px">Giriş</button></div>`;
+    k.onsubmit = e => { e.preventDefault(); sessionStorage.setItem("panelAnahtari", k.querySelector("input").value.trim()); k.remove(); coz(); };
+    document.body.appendChild(k);
+  });
+}
+let anahtarBekleniyor = null;
+async function getir(yol) {
+  for (let deneme = 0; deneme < 3; deneme++) {
+    const r = await fetch(API + yol, { headers: { "X-Panel-Anahtari": anahtarAl() } });
+    if (r.status === 401) { anahtarBekleniyor ??= anahtarSor().finally(() => anahtarBekleniyor = null); await anahtarBekleniyor; continue; }
+    if (!r.ok) throw new Error(`${yol}: ${r.status}`);
+    return r.json();
+  }
+  throw new Error(`${yol}: 401`);
+}
 
 const harita = L.map("harita").setView([41.2061, 32.6204], 14);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {

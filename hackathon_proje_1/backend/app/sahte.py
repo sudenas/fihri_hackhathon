@@ -107,3 +107,11 @@ def kume_getir(kume_id):
     with _kilit:
         k = _kumeler.get(kume_id)
         return None if k is None else {**_ozet(k), "ihbarlar": list(k["ihbarlar"])}
+
+
+def yogun_bolgeler(birim=None):
+    return {"type": "FeatureCollection", "features": []}
+
+
+def kritik_noktalar(yollar_dahil=False):
+    return {"type": "FeatureCollection", "features": []}

@@ -11,19 +11,34 @@ Belgeler: http://localhost:8000/docs  (panel uçları için sağ üstte "Authori
 import logging
 import secrets
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Security, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.security import APIKeyHeader
 
-from . import ayarlar, goruntu, moduller
+from . import ayarlar, derinlik, goruntu, moduller
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
 
-app = FastAPI(title="Altyapı Arıza İhbar API", version="0.2.0")
+@asynccontextmanager
+async def omur(_app):
+    """Modeller sunucu açılırken BİR KEZ yüklenir; ilk ihbar beklemez."""
+    try:
+        goruntu.model()
+        log.info("YOLO modeli yüklendi: %s", ayarlar.MODEL_YOLU)
+    except FileNotFoundError as e:
+        log.error("%s", e)
+    if ayarlar.DERINLIK_AKTIF and derinlik._model() is not None:
+        log.info("Derinlik modeli yüklendi: %s", ayarlar.DERINLIK_MODELI)
+    yield
+
+
+app = FastAPI(title="Altyapı Arıza İhbar API", version="0.3.0", lifespan=omur)
 app.add_middleware(CORSMiddleware, allow_origins=ayarlar.CORS_ADRESLERI,
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 
@@ -116,9 +131,10 @@ def ihbar_olustur(foto: UploadFile = File(...),
 
 # ---------------- belediye paneli ----------------
 @app.get("/panel/kumeler", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
-def kumeler(birim: str | None = Query(None, description="Örn. 'Fen İşleri Müdürlüğü'")):
-    """Birimin olay kümeleri, öncelik skoruna göre sıralı."""
-    return moduller.kumeleri_listele(birim)
+def kumeler(birim: str | None = Query(None, description="Örn. 'Fen İşleri Müdürlüğü'. Boşsa tüm birimler."),
+            durum: Literal["acik", "kapali"] | None = Query("acik")):
+    """Olay kümeleri, öncelik skoruna göre sıralı. Her kümede skor_bilesenleri ve foto_url bulunur."""
+    return moduller.kumeleri_listele(birim, durum)
 
 
 @app.get("/panel/kume/{kume_id}", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
@@ -128,6 +144,27 @@ def kume(kume_id: int):
     if k is None:
         raise HTTPException(404, "Küme bulunamadı.")
     return k
+
+
+@app.get("/panel/yogun-bolgeler", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def yogun_bolgeler(birim: str | None = None):
+    """Yoğun arıza bölgeleri (GeoJSON Polygon), Kişi 3'ün DBSCAN'i."""
+    return moduller.yogun_bolgeler(birim)
+
+
+@app.get("/panel/kritik-noktalar", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def kritik_noktalar(yollar_dahil: bool = False):
+    """Hastane, okul, itfaiye (isteğe bağlı ana yollar), GeoJSON."""
+    return moduller.kritik_noktalar(yollar_dahil)
+
+
+@app.get("/panel/harita", include_in_schema=False)
+def harita():
+    """Kişi 3'ün harita önizlemesi. Sayfa açılır; veri istekleri panel anahtarı ister."""
+    yol = ayarlar.KOK / "gis" / "harita.html"
+    if not yol.is_file():
+        raise HTTPException(404, "gis/harita.html yok.")
+    return FileResponse(yol)
 
 
 @app.get("/panel/ihbar/{ihbar_id}", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
