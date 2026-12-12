@@ -1,7 +1,7 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, getIklim, kumeyiCoz, incelemeKarar, mockSifirla, panelAnahtariKaydet,
+  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, getIklim, kumeyiCoz, incelemeKarar, mockSifirla, personelOturumu, personelCikis,
   YetkiHatasi, MOCK, API_URL,
 } from './api';
 import { BIRIMLER, SEVIYE, SEVIYE_RENK } from './sabitler';
@@ -15,6 +15,7 @@ import HataSiniri from './components/HataSiniri';
 import KurumLogosu from './components/KurumLogosu';
 import IklimKarti from './components/IklimKarti';
 import AnalizPaneli from './components/AnalizPaneli';
+import PersonelGirisi from './components/PersonelGirisi';
 import { KURUM } from './kurum';
 import Ikon from './components/Ikon';
 
@@ -22,7 +23,8 @@ const YENILEME_MS = 5000;
 const INCELEME_UYARI_ESIGI = 11; // aciliyet bu ve üstündeyse yeni inceleme ihbarı için uyarı
 
 export default function App() {
-  const [birim, setBirim] = useState(BIRIMLER[1].ad);
+  const [personel, setPersonel] = useState(() => personelOturumu());
+  const [birim, setBirim] = useState(() => personelOturumu()?.birim || BIRIMLER[1].ad);
   const [gorunum, setGorunum] = useState('kumeler'); // 'kumeler' | 'inceleme'
   const [tumKumeler, setTumKumeler] = useState([]);
   const [inceleme, setInceleme] = useState([]);
@@ -37,7 +39,6 @@ export default function App() {
   const [incelemeUyari, setIncelemeUyari] = useState(null);
   const [sonGuncelleme, setSonGuncelleme] = useState(null);
   const [anahtarGerekli, setAnahtarGerekli] = useState(false);
-  const [anahtarGirdi, setAnahtarGirdi] = useState('');
   const [durumFiltre, setDurumFiltre] = useState('acik'); // 'acik' | 'kapali' (düzeltilenler)
   const [kapaliKumeler, setKapaliKumeler] = useState([]);
   const [bilgi, setBilgi] = useState(null);  // kısa bilgi mesajı (toast)
@@ -57,8 +58,9 @@ export default function App() {
       const onceki = bilinen.current;
       if (onceki) {
         const degisen = liste.filter((k) => (onceki.get(k.kume_id) ?? 0) < k.bildirim_sayisi);
-        const acil = degisen.filter((k) => k.bildirim_gonder).sort((a, b) => b.oncelik_skoru - a.oncelik_skoru)[0];
-        if (acil) setUyari(acil);
+        // Yeni gelen her ihbar anında üstte görünür; birden çok varsa en öncelikli olan
+        const yeni = [...degisen].sort((a, b) => b.oncelik_skoru - a.oncelik_skoru)[0];
+        if (yeni) setUyari(yeni);
       }
       bilinen.current = new Map(liste.map((k) => [k.kume_id, k.bildirim_sayisi]));
       setTumKumeler(liste);
@@ -220,6 +222,25 @@ export default function App() {
 
   const incelemeModu = gorunum === 'inceleme';
 
+  function girisYapildi(o) {
+    setPersonel(o);
+    if (o.birim) setBirim(o.birim);
+    setAnahtarGerekli(false);
+    bilinen.current = null;
+    yenile();
+  }
+
+  function cikisYap() {
+    personelCikis();
+    setPersonel(null);
+    setTumKumeler([]);
+    setAnahtarGerekli(true);
+  }
+
+  if (!MOCK && (!personel || anahtarGerekli)) {
+    return <PersonelGirisi onGiris={girisYapildi} mesaj={personel && anahtarGerekli ? 'Oturumunuzun süresi doldu, yeniden giriş yapın.' : ''} />;
+  }
+
   return (
     <div className="uygulama">
       <header className="ust">
@@ -238,7 +259,7 @@ export default function App() {
           )}
         </div>
         <nav className="sekmeler">
-          {BIRIMLER.map((b) => (
+          {BIRIMLER.filter((b) => !personel?.birim || b.ad === personel.birim).map((b) => (
             <button key={b.ad} className={!incelemeModu && b.ad === birim ? 'aktif' : ''} onClick={() => sekmeDegistir(b.ad)}>
               {b.etiket}
             </button>
@@ -251,24 +272,18 @@ export default function App() {
             </button>
           )}
         </nav>
-        {anahtarGerekli && (
-          <form
-            className="anahtar-form"
-            onSubmit={(e) => { e.preventDefault(); panelAnahtariKaydet(anahtarGirdi.trim()); setAnahtarGirdi(''); yenile(); }}
-          >
-            <input
-              type="password" placeholder="Panel anahtarı" value={anahtarGirdi} autoComplete="off"
-              onChange={(e) => setAnahtarGirdi(e.target.value)}
-            />
-            <button type="submit">Giriş</button>
-          </form>
-        )}
         <button className="analiz-dugme" onClick={() => setAnalizAcik(true)} disabled={!yetkili}>
           <svg className="analiz-ikon" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 13.5h12M4 11V8M7 11V5M10 11V7M13 11V3.5" />
           </svg>
           Haftalık analiz
         </button>
+        {personel && (
+          <div className="personel-rozet" title={personel.birim || 'Tüm birimler'}>
+            <Ikon ad="kisi" /> <span>{personel.ad}</span>
+            <button onClick={cikisYap} title="Çıkış"><Ikon ad="cikis" /></button>
+          </div>
+        )}
         <div className="guncelleme" title={`Her ${YENILEME_MS / 1000} sn yenilenir`}>
           <i className={hata ? 'kopuk' : 'bagli'} />
           {sonGuncelleme ? `Güncellendi ${sonGuncelleme.toLocaleTimeString('tr-TR')}` : 'Bağlanıyor…'}

@@ -13,21 +13,39 @@ export const HARITA_MERKEZI = (import.meta.env.VITE_HARITA_MERKEZI || '41.2045,3
 /* ---------------- panel anahtarı ----------------
    Backend .env'deki PANEL_ANAHTARI. Panelde bir kez girilir, sekme kapanana dek sessionStorage'da durur. */
 const ANAHTAR_KAYDI = 'fihri_panel_anahtari';
-export const panelAnahtari = () => sessionStorage.getItem(ANAHTAR_KAYDI) || import.meta.env.VITE_PANEL_ANAHTARI || '';
+export const panelAnahtari = () => sessionStorage.getItem(ANAHTAR_KAYDI) || '';
+
+/* ---------------- oturumlar ----------------
+   Personel: /panel/giris -> belirteç, sekme kapanınca biter (sessionStorage).
+   Vatandaş: /hesap/giris | /hesap/kayit -> belirteç, telefonda kalır (localStorage, 30 gün). */
+const PERSONEL_KAYDI = 'kentgozu_personel_oturum';
+const VATANDAS_KAYDI = 'kentgozu_vatandas_oturum';
+const oku = (depo, k) => { try { return JSON.parse(depo.getItem(k)); } catch { return null; } };
+const yazKayit = (depo, k, v) => { try { if (v) depo.setItem(k, JSON.stringify(v)); else depo.removeItem(k); } catch { /* özel pencere */ } };
+export const personelOturumu = () => oku(sessionStorage, PERSONEL_KAYDI);
+export const vatandasOturumu = () => oku(localStorage, VATANDAS_KAYDI);
+export const personelCikis = () => yazKayit(sessionStorage, PERSONEL_KAYDI, null);
+export const vatandasCikis = () => yazKayit(localStorage, VATANDAS_KAYDI, null);
 export const panelAnahtariKaydet = (a) => (a ? sessionStorage.setItem(ANAHTAR_KAYDI, a) : sessionStorage.removeItem(ANAHTAR_KAYDI));
 
 export class YetkiHatasi extends Error {}
 
-async function istek(yol, secenek = {}, panel = false) {
+async function istek(yol, secenek = {}, panel = false, vatandas = false) {
   const headers = { ...(secenek.headers || {}) };
-  if (panel && panelAnahtari()) headers['X-Panel-Anahtari'] = panelAnahtari();
+  const oturum = panel ? personelOturumu() : vatandas ? vatandasOturumu() : null;
+  if (oturum?.belirtec) headers.Authorization = `Bearer ${oturum.belirtec}`;
+  else if (panel && panelAnahtari()) headers['X-Panel-Anahtari'] = panelAnahtari();
   let r;
   try {
     r = await fetch(`${API_URL}${yol}`, { ...secenek, headers });
   } catch {
     throw new Error(`Backend'e ulaşılamadı (${API_URL})`);
   }
-  if (r.status === 401) throw new YetkiHatasi('Panel anahtarı eksik ya da yanlış.');
+  if (r.status === 401) {
+    let detay = '';
+    try { detay = (await r.json()).detail; } catch { /* boş */ }
+    throw new YetkiHatasi(typeof detay === 'string' && detay ? detay : 'Giriş gerekli.');
+  }
   if (!r.ok) {
     let detay = '';
     try { const j = await r.json(); detay = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch { /* boş */ }
@@ -330,7 +348,7 @@ export async function postIhbar({ foto, aciklama, enlem, boylam, telefon, eposta
   if (telefon) fd.append('telefon', telefon);
   if (eposta) fd.append('eposta', eposta);
   if (telefon || eposta) fd.append('bildirim_izni', 'true'); // KVKK onay kutusu işaretlenmeden gönderilmez
-  return vatandasYanitDuzelt(await (await istek('/ihbar', { method: 'POST', body: fd })).json());
+  return vatandasYanitDuzelt(await (await istek('/ihbar', { method: 'POST', body: fd }, false, true)).json());
 }
 
 /**
@@ -784,4 +802,55 @@ function mockAnaliz(gun) {
     },
     not: 'SAHTE VERİ',
   };
+}
+
+/* ---------------- hesaplar ---------------- */
+const jsonGonder = (yol, govde, panel = false) => istek(yol, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) }, panel).then((r) => r.json());
+
+/** Belediye personeli girişi -> {belirtec, ad, birim, rol, kullanici_adi}; birim null ise tüm birimler. */
+export async function personelGiris(kullaniciAdi, sifre) {
+  const o = MOCK ? { belirtec: '', ad: 'Örnek personel', birim: null, rol: 'yonetici', kullanici_adi: kullaniciAdi }
+    : await jsonGonder('/panel/giris', { kullanici_adi: kullaniciAdi, sifre });
+  yazKayit(sessionStorage, PERSONEL_KAYDI, o);
+  return o;
+}
+
+/** Vatandaş kaydı: kimlik = cep telefonu ya da e-posta. -> {belirtec, ad, kimlik (maskeli), kanal} */
+export async function vatandasKayit({ ad, kimlik, sifre, kvkkOnay }) {
+  const o = MOCK ? { belirtec: '', ad, kimlik, kanal: kimlik.includes('@') ? 'eposta' : 'sms' }
+    : await jsonGonder('/hesap/kayit', { ad, kimlik, sifre, kvkk_onay: kvkkOnay });
+  yazKayit(localStorage, VATANDAS_KAYDI, o);
+  return o;
+}
+
+export async function vatandasGiris({ kimlik, sifre }) {
+  const o = MOCK ? { belirtec: '', ad: 'Örnek vatandaş', kimlik, kanal: 'sms' }
+    : await jsonGonder('/hesap/giris', { kimlik, sifre });
+  yazKayit(localStorage, VATANDAS_KAYDI, o);
+  return o;
+}
+
+/** GET /hesap/ben -> {ad, kimlik (maskeli), kanal, iletisim (tam; yalnızca bildirim için gönderilir)} */
+export async function vatandasBilgi() {
+  if (MOCK) return { ...vatandasOturumu(), iletisim: '' };
+  return (await istek('/hesap/ben', {}, false, true)).json();
+}
+
+/** GET /hesap/ihbarlarim -> [{zaman, tur, birim, durum: iletildi|duzeltildi|inceleme|reddedildi, cozulme_zamani, aciklama, foto}] */
+export async function getIhbarlarim() {
+  if (MOCK) return [];
+  return (await istek('/hesap/ihbarlarim', {}, false, true)).json();
+}
+
+/** Vatandaşın kendi fotoğrafı (yalnız sahibi görür) -> blob URL */
+export async function vatandasFoto(dosya) {
+  if (!dosya || MOCK) return null;
+  const anahtar = `/hesap/foto/${dosya}`;
+  if (!fotoOnbellek.has(anahtar)) {
+    const p = istek(anahtar, {}, false, true).then(async (r) => URL.createObjectURL(await r.blob()));
+    p.catch(() => fotoOnbellek.delete(anahtar));
+    fotoOnbellek.set(anahtar, p);
+  }
+  return fotoOnbellek.get(anahtar);
 }

@@ -6,7 +6,8 @@ import L from 'leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { postIhbar, ihbarYanitla, telefonDuzelt, epostaDuzelt, HARITA_MERKEZI } from '../api';
+import { postIhbar, ihbarYanitla, telefonDuzelt, epostaDuzelt, HARITA_MERKEZI, vatandasOturumu, vatandasCikis, vatandasBilgi } from '../api';
+import { GirisKayit, Ihbarlarim } from './Hesap';
 import Karne from './Karne';
 import { KURUM } from '../kurum';
 import KurumLogosu from '../components/KurumLogosu';
@@ -78,7 +79,7 @@ function DuzeltilmisSorusu({ sonuc, onCevap }) {
 
 // Backend yanıtı (backend/app/main.py > ihbar_olustur, ihbar onayı):
 //   {ihbar_no, durum: "iletildi" | "inceleme" | "eski_goruntu", kategori?, birim?, mesaj}
-function Sonuc({ sonuc, onYeni, kanal }) {
+function Sonuc({ sonuc, onYeni, kanal, onTakip }) {
   const iletildi = sonuc.durum === 'iletildi';
   const kapandi = sonuc.durum === 'eski_goruntu';
   const reddedildi = sonuc.durum === 'reddedildi'; // ör. yapay zekâ ile üretilmiş görsel
@@ -90,7 +91,16 @@ function Sonuc({ sonuc, onYeni, kanal }) {
       <h2>{reddedildi ? 'İhbar kaydedilmedi' : kapandi ? 'Teşekkür ederiz' : 'İhbarınız alındı'}</h2>
       <p className="v-soluk">Takip no: <b>{sonuc.ihbar_no}</b></p>
 
-      {iletildi && (
+      {iletildi && sonuc.adimlar?.length > 0 ? (
+        <ol className="v-adimlar">
+          {sonuc.adimlar.map((a, n) => (
+            <li key={a.ad} style={{ '--i': n }}>
+              <span className="v-adim-tik"><Ikon ad="onay" /></span>
+              <div><b>{a.ad}</b><span>{a.detay}</span></div>
+            </li>
+          ))}
+        </ol>
+      ) : iletildi && (
         <div className="v-bilgi">
           <div><span>Tespit edilen sorun</span><b>{sonuc.kategori || '—'}</b></div>
           <div><span>Yönlendirilen birim</span><b>{sonuc.birim || '—'}</b></div>
@@ -101,7 +111,8 @@ function Sonuc({ sonuc, onYeni, kanal }) {
         <p className="v-soluk">Arıza giderildiğinde {kanal === 'sms' ? 'bıraktığınız numaraya SMS' : 'e-posta adresinize bilgi'} gönderilecek.</p>
       )}
 
-      <button className="v-buton" onClick={onYeni}>Yeni ihbar gönder</button>
+      {onTakip && !reddedildi && <button className="v-buton" onClick={onTakip}>İhbarlarımda takip et</button>}
+      <button className={onTakip && !reddedildi ? 'v-ikincil v-tam' : 'v-buton'} onClick={onYeni}>Yeni ihbar gönder</button>
     </div>
   );
 }
@@ -153,8 +164,23 @@ export default function VatandasApp() {
   const [kanal, setKanal] = useState('');     // '' | 'sms' | 'eposta'
   const [iletisim, setIletisim] = useState('');
   const [izin, setIzin] = useState(false);
+  const [sekme, setSekme] = useState('bildir'); // bildir | ihbarlarim | hesap
+  const [hesap, setHesap] = useState(() => vatandasOturumu());
+  const [hesapIletisim, setHesapIletisim] = useState(''); // hesabın telefonu / e-postası (bildirim kutusunu doldurur)
 
   useEffect(() => () => onizleme && URL.revokeObjectURL(onizleme), [onizleme]);
+  useEffect(() => {
+    if (!hesap) return;
+    vatandasBilgi().then((b) => setHesapIletisim(b.iletisim || '')).catch(() => { vatandasCikis(); setHesap(null); });
+  }, [hesap]);
+
+  function kanalSec(d) {
+    setKanal(d); setIzin(false);
+    setIletisim(hesap && hesap.kanal === d ? hesapIletisim : '');
+  }
+  function cikis() { vatandasCikis(); setHesap(null); setHesapIletisim(''); setSekme('bildir'); }
+  const BASLIK = { bildir: ['Arıza Bildir', 'Yol, su, elektrik ve kaldırım arızalarını iletin'],
+    ihbarlarim: ['İhbarlarım', 'Gönderdiğiniz ihbarların durumu'], hesap: ['Hesabım', hesap ? hesap.ad : 'Giriş yapın ya da hesap oluşturun'] };
 
   function fotoSec(e) {
     const f = e.target.files?.[0];
@@ -220,20 +246,35 @@ export default function VatandasApp() {
         <KurumLogosu boyut={44} acik />
         <div>
           <span className="v-kurum">{KURUM.ad}</span>
-          <b>Arıza Bildir</b>
-          <span>Yol, su, elektrik ve kaldırım arızalarını iletin</span>
+          <b>{BASLIK[sekme][0]}</b>
+          <span>{BASLIK[sekme][1]}</span>
         </div>
-        <button className="v-basari-dugme" onClick={() => setBasariAcik(true)} aria-label="Belediyemiz ne yaptı?">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M4 11V8M7 11V5M10 11V7M13 11V3.5" /></svg>
-          Başarılar
-        </button>
       </header>
       {basariAcik && <BasariPenceresi onKapat={() => setBasariAcik(false)} />}
 
-      {sonuc?.durum === 'soru' ? (
+      {sekme === 'hesap' ? (
+        hesap ? (
+          <div className="h-sayfa">
+            <div className="h-profil">
+              <span className="h-avatar"><Ikon ad="kisi" boyut={26} /></span>
+              <div><b>{hesap.ad}</b><span className="v-soluk">{hesap.kimlik}</span></div>
+            </div>
+            <button className="v-buton" onClick={() => setSekme('ihbarlarim')}>İhbarlarım</button>
+            <button className="v-ikincil v-tam" onClick={cikis}><Ikon ad="cikis" /> Çıkış yap</button>
+          </div>
+        ) : <GirisKayit onGiris={(o) => { setHesap(o); setSekme('ihbarlarim'); }} />
+      ) : sekme === 'ihbarlarim' ? (
+        hesap ? <Ihbarlarim onBildir={() => setSekme('bildir')} />
+          : (
+            <div className="h-sayfa">
+              <p className="v-not">İhbarlarınızın durumunu görmek için giriş yapın. Hesap açmadan da ihbar gönderebilirsiniz.</p>
+              <GirisKayit onGiris={(o) => setHesap(o)} />
+            </div>
+          )
+      ) : sonuc?.durum === 'soru' ? (
         <DuzeltilmisSorusu sonuc={sonuc} onCevap={duzeltilmisCevap} />
       ) : sonuc ? (
-        <Sonuc sonuc={sonuc} onYeni={yeniIhbar} kanal={iletisim.trim() ? kanal : ''} />
+        <Sonuc sonuc={sonuc} onYeni={yeniIhbar} kanal={iletisim.trim() ? kanal : ''} onTakip={hesap ? () => { yeniIhbar(); setSekme('ihbarlarim'); } : null} />
       ) : (
         <form onSubmit={gonder} className="v-form">
           <label className="v-adim">1 · Fotoğraf</label>
@@ -266,7 +307,7 @@ export default function VatandasApp() {
             {[['', 'Bildirim istemiyorum'], ['sms', 'SMS'], ['eposta', 'E-posta']].map(([d, ad]) => (
               <button type="button" key={d} role="radio" aria-checked={kanal === d}
                 className={kanal === d ? 'secili' : ''}
-                onClick={() => { setKanal(d); setIletisim(''); setIzin(false); }}>{ad}</button>
+                onClick={() => kanalSec(d)}>{ad}</button>
             ))}
           </div>
           {kanal && (
@@ -295,6 +336,15 @@ export default function VatandasApp() {
         </form>
       )}
       <footer className="v-alt">{KURUM.prototipNotu}</footer>
+      <nav className="v-altmenu" aria-label="Ana menü">
+        {[['bildir', 'kamera', 'Bildir'], ['ihbarlarim', 'liste', 'İhbarlarım'], ['basari', 'grafik', 'Başarılar'], ['hesap', 'kisi', 'Hesap']]
+          .map(([d, ikon, ad]) => (
+            <button key={d} className={sekme === d ? 'secili' : ''} aria-current={sekme === d ? 'page' : undefined}
+              onClick={() => (d === 'basari' ? setBasariAcik(true) : setSekme(d))}>
+              <Ikon ad={ikon} boyut={22} /><span>{ad}</span>
+            </button>
+          ))}
+      </nav>
     </div>
   );
 }

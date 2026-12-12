@@ -156,3 +156,52 @@
 .p-alt input { width: 18px; height: 18px; }
 @keyframes p-sol { from { opacity: 0; } }
 @keyframes p-yukari { from { transform: translateY(40px); opacity: 0; } }
+
+/* İhbarın geçtiği adımlar (sonuç ekranı) */
+.v-adimlar { list-style: none; margin: 18px 0 12px; padding: 0; text-align: left; display: flex; flex-direction: column; }
+.v-adimlar li { display: flex; gap: 12px; align-items: flex-start; padding: 0 0 14px; position: relative;
+  animation: v-adim-gir .35s ease-out both; animation-delay: calc(var(--i) * 260ms); }
+.v-adimlar li:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 2px; width: 2px; background: var(--vurgu-zemin); }
+.v-adim-tik { width: 28px; height: 28px; border-radius: 50%; background: var(--vurgu); color: #fff; display: flex; align-items: center;
+  justify-content: center; flex: none; }
+.v-adim-tik .ikon { width: 15px; height: 15px; stroke-width: 2.2; }
+.v-adimlar li div { display: flex; flex-direction: column; padding-top: 3px; }
+.v-adimlar b { font-size: 15px; color: var(--ana); }
+.v-adimlar li div span { font-size: 13px; color: var(--soluk); }
+@keyframes v-adim-gir { from { opacity: 0; transform: translateY(6px); } }
+
+/* Alt menü: Bildir · İhbarlarım · Başarılar · Hesap */
+.v-sayfa { padding-bottom: 64px; }
+.v-altmenu { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; z-index: 1500;
+  display: flex; background: #fff; border-top: 1px solid var(--cizgi); box-shadow: 0 -2px 10px rgba(0,0,0,.05);
+  padding-bottom: env(safe-area-inset-bottom); }
+.v-altmenu button { flex: 1; border: 0; background: transparent; padding: 8px 4px 7px; display: flex; flex-direction: column;
+  align-items: center; gap: 2px; color: var(--soluk); font-size: 11px; font-weight: 600; }
+.v-altmenu button.secili { color: var(--ana); }
+.v-altmenu button.secili .ikon { stroke-width: 1.9; }
+.v-tam { width: 100%; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Hesap ve İhbarlarım */
+.h-sayfa, .h-form { padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.h-mod { display: flex; background: var(--ana-zemin); padding: 4px; gap: 4px; border-radius: 12px; }
+.h-mod button { flex: 1; border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 600; color: var(--ana); }
+.h-mod button.secili { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.h-etiket { font-size: 13px; font-weight: 600; color: var(--soluk); margin-top: 2px; }
+.h-profil { display: flex; align-items: center; gap: 12px; background: var(--zemin); border-radius: 14px; padding: 14px; }
+.h-profil > div { display: flex; flex-direction: column; }
+.h-avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--ana); color: #fff; display: flex; align-items: center; justify-content: center; }
+.h-bos { align-items: center; text-align: center; color: var(--soluk); padding-top: 48px; }
+.h-canli { display: flex; align-items: center; gap: 6px; margin: 0; }
+.h-canli i { width: 8px; height: 8px; border-radius: 50%; background: var(--vurgu); animation: h-nabiz 1.6s ease-in-out infinite; }
+@keyframes h-nabiz { 50% { opacity: .35; } }
+.h-kart { display: flex; gap: 12px; border: 1px solid var(--cizgi); border-radius: 14px; padding: 10px; }
+.h-foto { width: 76px; height: 76px; border-radius: 10px; overflow: hidden; background: var(--zemin); flex: none; display: flex; align-items: center; justify-content: center; color: var(--soluk); }
+.h-foto img { width: 100%; height: 100%; object-fit: cover; }
+.h-govde { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.h-govde b { color: var(--ana); }
+.h-govde .v-soluk { font-size: 12px; }
+.h-durum { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-top: 2px; }
+.h-durum.iletildi { background: var(--ana-zemin); color: var(--ana); }
+.h-durum.duzeltildi { background: var(--vurgu-zemin); color: var(--vurgu); }
+.h-durum.inceleme { background: #fff3e0; color: #a64b00; }
+.h-durum.reddedildi { background: #eceff1; color: #546e7a; }

@@ -22,6 +22,11 @@ const YOLLAR = {
   kamera: 'M1.6 5.2h3l1.4-2h4l1.4 2h3v8.2H1.6ZM8 11.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z',
   yenile: 'M3.2 8a4.8 4.8 0 1 0 1.4-3.4M3.4 1.9v2.9h2.9',
   grafik: 'M2 13.5h12M4 11V8M7 11V5M10 11V7M13 11V3.5',
+  kisi: 'M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 14.5c.6-2.9 2.8-4.6 5.5-4.6s4.9 1.7 5.5 4.6',
+  liste: 'M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.1M2.5 8h.1M2.5 12h.1',
+  arti: 'M8 3v10M3 8h10',
+  cikis: 'M6 2.5H3v11h3M10.5 5l3 3-3 3M13.5 8H6.5',
+  kilit: 'M3.5 7.5h9v6.5h-9ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5',
 };
 
 export const IKONLAR = Object.keys(YOLLAR);
@@ -32,6 +37,7 @@ export default function Ikon({ ad, boyut, className = '', baslik }) {
   if (!d) return null;
   return (
     <svg className={`ikon ${className}`} viewBox="0 0 16 16" width={boyut} height={boyut}
+      style={boyut ? { width: boyut, height: boyut } : undefined}
       aria-hidden={baslik ? undefined : 'true'} role={baslik ? 'img' : undefined} aria-label={baslik}>
       <path d={d} />
     </svg>

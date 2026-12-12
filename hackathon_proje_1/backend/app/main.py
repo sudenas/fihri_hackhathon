@@ -19,10 +19,10 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.security import APIKeyHeader
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from . import ayarlar, bildirim, derinlik, goruntu, moduller, sahte, yz_tespit
+from . import ayarlar, bildirim, derinlik, goruntu, hesaplar, moduller, sahte, yz_tespit
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
@@ -111,10 +111,20 @@ def _kaydet(ihbar):
         return None, "kayit_hatasi"
 
 
-def _iletildi_yaniti(ihbar_id, ana, ek=""):
-    return {"ihbar_no": ihbar_id, "durum": "iletildi",
-            "kategori": KATEGORI_ADI.get(ana["ana_kategori"], ana["ana_kategori"]),
-            "birim": ana["birim"],
+ACILIYET_AD = {"yuksek": "Yüksek aciliyet: öne alındı", "orta": "Normal aciliyet", "dusuk": "Planlı iş olarak sıraya alındı"}
+
+
+def _iletildi_yaniti(ihbar_id, ana, ek="", a=None):
+    kategori = KATEGORI_ADI.get(ana["ana_kategori"], ana["ana_kategori"])
+    # Vatandaşa ihbarının geçtiği adımlar (puan ve iç uyarılar gösterilmez)
+    adimlar = [{"ad": "Fotoğraf incelendi", "detay": f"{kategori} tespit edildi"}]
+    if a is not None:
+        adimlar.append({"ad": "Açıklama fotoğrafla uyumlu", "detay": "Türkçe metin analizi"})
+    adimlar.append({"ad": "Birime atandı", "detay": ana["birim"]})
+    if a is not None:
+        adimlar.append({"ad": "Aciliyet belirlendi", "detay": ACILIYET_AD.get(a.get("seviye"), "Sıraya alındı")})
+    adimlar.append({"ad": "Belediye paneline düştü", "detay": "Ekipler şu an görüyor"})
+    return {"ihbar_no": ihbar_id, "durum": "iletildi", "kategori": kategori, "birim": ana["birim"], "adimlar": adimlar,
             "mesaj": f"İhbarınız alındı ve {ana['birim']}'ne iletildi.{ek} Teşekkür ederiz."}
 
 
@@ -126,7 +136,8 @@ def _kumelenmeyen_yaz(ihbar_id, neden, kapat=False):
         moduller.kumelenmeyen_kaydet({"ihbar_no": ihbar_id, "neden": neden, "kaynak": k.get("kaynak", "vatandas"),
                                       "sinif": k.get("sinif"), "aciklama": k.get("aciklama"),
                                       "foto_yolu": k.get("foto_url"), "yz_kontrol": k.get("yapay_zeka"),
-                                      "enlem": k.get("enlem"), "boylam": k.get("boylam")})
+                                      "enlem": k.get("enlem"), "boylam": k.get("boylam"),
+                                      "vatandas_id": k.get("vatandas_id")})
         if kapat:
             moduller.kumelenmeyen_karar(ihbar_id, "kapandi")
     except Exception:
@@ -167,11 +178,36 @@ if not ayarlar.PANEL_ANAHTARI:
     log.warning("PANEL_ANAHTARI ayarlanmamış: panel uçları KORUMASIZ (yalnızca geliştirme için).")
 
 
-def panel_yetkisi(anahtar: str | None = Security(_anahtar_basligi)):
-    if not ayarlar.PANEL_ANAHTARI:
-        return
-    if not anahtar or not secrets.compare_digest(anahtar, ayarlar.PANEL_ANAHTARI):
-        raise HTTPException(401, "Panel anahtarı eksik ya da yanlış.")
+_oturum_basligi = HTTPBearer(auto_error=False)
+
+
+def panel_yetkisi(anahtar: str | None = Security(_anahtar_basligi),
+                  oturum: HTTPAuthorizationCredentials | None = Security(_oturum_basligi)):
+    """Personel oturumu (Authorization: Bearer, /panel/giris) ya da sistem anahtarı (X-Panel-Anahtari; betikler,
+    kamera vb.). Dönüş: {"ad", "birim", "rol"}; birim None ise tüm birimler."""
+    if oturum:
+        v = hesaplar.belirtec_coz(oturum.credentials, "personel")
+        if v:
+            return {"ad": v.get("ad"), "birim": v.get("birim"), "rol": v.get("rol"), "kullanici": v.get("k")}
+    if anahtar and ayarlar.PANEL_ANAHTARI and secrets.compare_digest(anahtar, ayarlar.PANEL_ANAHTARI):
+        return {"ad": "Sistem", "birim": None, "rol": "yonetici", "kullanici": None}
+    if not ayarlar.PANEL_ANAHTARI and not oturum:
+        return {"ad": "Sistem", "birim": None, "rol": "yonetici", "kullanici": None}
+    raise HTTPException(401, "Giriş gerekli: kullanıcı adı ve şifreyle oturum açın.")
+
+
+def vatandas_oturumu(oturum: HTTPAuthorizationCredentials | None = Security(_oturum_basligi)):
+    """İsteğe bağlı vatandaş oturumu: varsa vatandaş id'si, yoksa None (hesapsız ihbar da kabul edilir)."""
+    if oturum:
+        v = hesaplar.belirtec_coz(oturum.credentials, "vatandas")
+        if v:
+            return v["i"]
+    return None
+
+
+def _birim_kontrol(kim, birim):
+    if kim and kim.get("birim") and birim and birim != kim["birim"]:
+        raise HTTPException(403, "Bu iş sizin biriminize ait değil.")
 
 
 # ---------------- ortak ----------------
@@ -213,6 +249,7 @@ def ihbar_olustur(foto: UploadFile = File(...),
                                      description="İsteğe bağlı. Arıza düzeltilince e-posta için."),
                   bildirim_izni: bool = Form(False, description="KVKK: iletişim bilgisinin yalnızca bu bildirim "
                                                                  "için kullanılmasına açık rıza"),
+                  vatandas_id: int | None = Depends(vatandas_oturumu),
                   sorun_turu: Literal["otomatik", "tikali_mazgal"] = Form(
                       "otomatik", description="otomatik: arıza fotoğraftan (YOLO) bulunur. tikali_mazgal: vatandaş "
                                               "seçer, fotoğraf yalnızca kanıttır (Su ve Kanalizasyon İdaresi).")):
@@ -286,6 +323,14 @@ def ihbar_olustur(foto: UploadFile = File(...),
     except Exception:
         log.exception("Aciliyet analizi başarısız; sahte modülle devam")
         a = sahte.aciliyet(aciklama, ana["sinif"] if ana else None)
+    if ana is not None and a.get("celiski") and ayarlar.CELISKI_REDDET and sorun_turu == "otomatik":
+        # Açıklama fotoğraftaki arızayla uyuşmuyor (ör. metin "kablo sarkıyor", fotoğraf yol çukuru):
+        # ihbar panele düşmez; vatandaş açıklamayı ya da fotoğrafı düzeltip yeniden gönderir.
+        yol.unlink(missing_ok=True)
+        neden = (a.get("celiski_aciklama") or "").replace(" İnceleme gerekli.", "").rstrip(".")
+        log.info("Çelişkili ihbar geri çevrildi: %s", neden)
+        raise HTTPException(422, f"Açıklamanız fotoğrafla uyuşmuyor: {neden}. Lütfen açıklamayı fotoğraftaki "
+                                 "arızaya göre düzeltin ya da arızayı gösteren doğru fotoğrafı ekleyin.")
     zaman = datetime.now(timezone.utc).isoformat()
 
     # Sahte / tekrar ihbar kontrolü (#12). Vatandaşa gösterilmez, cezalandırmaz; panelde bilgi olarak durur.
@@ -316,14 +361,15 @@ def ihbar_olustur(foto: UploadFile = File(...),
                  "celiski": a["celiski"],
                  "celiski_aciklama": a.get("celiski_aciklama", ""),
                  "sahte_kontrol": sahte_kontrol,
-                 "telefon": tel, "eposta": ep, "bildirim_izni": bool(tel or ep)}
+                 "telefon": tel, "eposta": ep, "bildirim_izni": bool(tel or ep), "vatandas_id": vatandas_id}
 
     _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
                             "aciklama": aciklama, "foto_url": foto_url, "goruntu": g,
                             "aciliyet": a, "sahte_kontrol": sahte_kontrol, "kume": None,
                             "inceleme_nedeni": inceleme_nedeni, "sonuc": None, "yapay_zeka": yz,
                             "sinif": ana["sinif"] if ana else None,
-                            "telefon_var": bool(tel or ep)}  # numara / e-posta panele hiç gitmez (KVKK)
+                            "telefon_var": bool(tel or ep),  # numara / e-posta panele hiç gitmez (KVKK)
+                            "vatandas_id": vatandas_id}
 
     if ana is not None and yz and yz["karar"] == "supheli":
         _analizler[ihbar_id]["ihbar"] = ihbar  # belediye onaylarsa bu ihbarla iş açılır
@@ -374,7 +420,7 @@ def ihbar_olustur(foto: UploadFile = File(...),
     if ana is None:
         return {"ihbar_no": ihbar_id, "durum": "inceleme",
                 "mesaj": "İhbarınız alındı. Fotoğrafta arıza otomatik tespit edilemedi; ekiplerimiz elle inceleyecek."}
-    return _iletildi_yaniti(ihbar_id, ana)
+    return _iletildi_yaniti(ihbar_id, ana, a=a)
 
 
 class Yanit(BaseModel):
@@ -527,18 +573,20 @@ def kamera_karesi(foto: UploadFile = File(...),
 def kumeler(birim: str | None = Query(None, description="Örn. 'Fen İşleri Müdürlüğü'. Boşsa tüm birimler."),
             durum: Literal["acik", "kapali"] | None = Query("acik"),
             kaynak: Literal["kamera", "vatandas"] | None = Query(
-                None, description="kamera: kamera incelemesiyle bulunanlar; vatandas: vatandaş bildirimi olanlar")):
+                None, description="kamera: kamera incelemesiyle bulunanlar; vatandas: vatandaş bildirimi olanlar"),
+            kim: dict = Depends(panel_yetkisi)):
     """Olay kümeleri, öncelik skoruna göre sıralı. Her kümede skor_bilesenleri, foto_url,
-    kamera_ihbar_sayisi ve kaynaklar bulunur."""
-    return moduller.kumeleri_listele(birim, durum, kaynak)
+    kamera_ihbar_sayisi ve kaynaklar bulunur. Birim personeli yalnızca kendi biriminin işlerini görür."""
+    return moduller.kumeleri_listele(kim.get("birim") or birim, durum, kaynak)
 
 
 @app.get("/panel/kume/{kume_id}", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
-def kume(kume_id: int):
+def kume(kume_id: int, kim: dict = Depends(panel_yetkisi)):
     """İş emri kartı: kümenin tüm bilgileri ve bağlı ihbarlar."""
     k = moduller.kume_getir(kume_id)
     if k is None:
         raise HTTPException(404, "Küme bulunamadı.")
+    _birim_kontrol(kim, k.get("birim"))
     return k
 
 
@@ -726,9 +774,10 @@ class Cozum(BaseModel):
 
 
 @app.post("/panel/kume/{kume_id}/duzeltildi", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
-def kume_duzeltildi(kume_id: int, d: Duzeltme | None = None):
+def kume_duzeltildi(kume_id: int, d: Duzeltme | None = None, kim: dict = Depends(panel_yetkisi)):
     """#20: belediye "düzeltildi" der. Küme kapanır (açık listeden kalkar), telefon bırakan
     vatandaşlara SMS kuyruğa alınır ve numaraları silinir. Zaten kapalıysa zaten_kapaliydi: true."""
+    _birim_kontrol(kim, (moduller.kume_getir(kume_id) or {}).get("birim"))
     return _kumeyi_kapat(kume_id, d.cozum_notu if d else None)
 
 
@@ -803,3 +852,113 @@ if ayarlar.VATANDAS_UYGULAMA.is_dir():
     @app.get("/", include_in_schema=False)
     def kok():
         return RedirectResponse("/uygulama/")
+
+
+# ---------------- hesaplar ----------------
+class Kayit(BaseModel):
+    ad: str = Field(..., min_length=2, max_length=80)
+    kimlik: str = Field(..., max_length=254, description="Cep telefonu (05XX...) ya da e-posta")
+    sifre: str = Field(..., min_length=8, max_length=128)
+    kvkk_onay: bool = Field(..., description="Aydınlatma metni ve açık rıza")
+
+
+class Giris(BaseModel):
+    kimlik: str = Field(..., max_length=254)
+    sifre: str = Field(..., max_length=128)
+
+
+class PersonelGiris(BaseModel):
+    kullanici_adi: str = Field(..., max_length=64)
+    sifre: str = Field(..., max_length=128)
+
+
+def _kimlik_duzelt(ham):
+    k = bildirim.telefon_duzelt(ham) if "@" not in ham else bildirim.eposta_duzelt(ham)
+    if not k:
+        raise HTTPException(422, "Geçerli bir cep telefonu (0532 123 45 67) ya da e-posta yazın.")
+    return k
+
+
+def _hesap_hata(e):
+    return HTTPException(e.kod, e.mesaj)
+
+
+def _vatandas_yaniti(v):
+    return {"belirtec": hesaplar.belirtec_uret("vatandas", v["id"], hesaplar.VATANDAS_SURE),
+            "ad": v["ad"], "kimlik": hesaplar.maskele(v["kimlik"]),
+            "kanal": "eposta" if "@" in v["kimlik"] else "sms"}
+
+
+@app.post("/hesap/kayit", tags=["hesap"])
+def hesap_kayit(k: Kayit):
+    """Vatandaş hesabı açar. Kimlik telefon ya da e-posta; şifre en az 8 karakter; KVKK onayı zorunlu."""
+    if not k.kvkk_onay:
+        raise HTTPException(422, "Hesap açmak için KVKK aydınlatma metnini onaylayın.")
+    try:
+        return _vatandas_yaniti(hesaplar.vatandas_kaydet(k.ad.strip(), _kimlik_duzelt(k.kimlik), k.sifre))
+    except hesaplar.HesapHatasi as e:
+        raise _hesap_hata(e)
+
+
+@app.post("/hesap/giris", tags=["hesap"])
+def hesap_giris(g: Giris):
+    try:
+        return _vatandas_yaniti(hesaplar.vatandas_giris(_kimlik_duzelt(g.kimlik), g.sifre))
+    except hesaplar.HesapHatasi as e:
+        raise _hesap_hata(e)
+
+
+def _vatandas_gerekli(vid: int | None = Depends(vatandas_oturumu)):
+    if vid is None:
+        raise HTTPException(401, "Giriş yapın.")
+    return vid
+
+
+@app.get("/hesap/ben", tags=["hesap"])
+def hesap_ben(vid: int = Depends(_vatandas_gerekli)):
+    try:
+        v = hesaplar.vatandas_getir(vid)
+    except hesaplar.HesapHatasi as e:
+        raise _hesap_hata(e)
+    if v is None:
+        raise HTTPException(401, "Hesap bulunamadı.")
+    return {"ad": v["ad"], "kimlik": hesaplar.maskele(v["kimlik"]), "kanal": "eposta" if "@" in v["kimlik"] else "sms",
+            "iletisim": v["kimlik"]}
+
+
+@app.get("/hesap/ihbarlarim", tags=["hesap"])
+def hesap_ihbarlarim(vid: int = Depends(_vatandas_gerekli)):
+    """Vatandaşın kendi ihbarları ve canlı durumu: iletildi (birim ilgileniyor) | duzeltildi | inceleme | reddedildi."""
+    try:
+        liste = hesaplar.vatandas_ihbarlari(vid)
+    except hesaplar.HesapHatasi as e:
+        raise _hesap_hata(e)
+    durum_ad = {"acik": "iletildi", "kapali": "duzeltildi"}
+    return [{**i, "durum": durum_ad.get(i["durum"], i["durum"]), "tur": SINIF_ADI.get(i["sinif"], "inceleniyor")}
+            for i in liste]
+
+
+@app.get("/hesap/foto/{dosya}", tags=["hesap"])
+def hesap_foto(dosya: str, vid: int = Depends(_vatandas_gerekli)):
+    """Vatandaş yalnızca kendi gönderdiği fotoğrafı görebilir."""
+    yol = (ayarlar.YUKLEME_KLASORU / dosya).resolve()
+    if yol.parent != ayarlar.YUKLEME_KLASORU.resolve() or not yol.is_file() or not hesaplar.vatandas_fotosu_mu(vid, dosya):
+        raise HTTPException(404, "Fotoğraf bulunamadı.")
+    return FileResponse(yol)
+
+
+@app.post("/panel/giris", tags=["panel"])
+def panel_giris(g: PersonelGiris):
+    """Belediye personeli girişi: 12 saat geçerli oturum belirteci (Authorization: Bearer)."""
+    try:
+        p = hesaplar.personel_giris(g.kullanici_adi.strip().lower(), g.sifre)
+    except hesaplar.HesapHatasi as e:
+        raise _hesap_hata(e)
+    belirtec = hesaplar.belirtec_uret("personel", p["id"], hesaplar.PERSONEL_SURE, ad=p["ad"], birim=p["birim"],
+                                      rol=p["rol"], k=p["kullanici_adi"])
+    return {"belirtec": belirtec, "ad": p["ad"], "birim": p["birim"], "rol": p["rol"], "kullanici_adi": p["kullanici_adi"]}
+
+
+@app.get("/panel/ben", tags=["panel"])
+def panel_ben(kim: dict = Depends(panel_yetkisi)):
+    return kim

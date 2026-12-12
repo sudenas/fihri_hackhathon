@@ -43,3 +43,10 @@ YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)
 UYGUNSUZ_FOTO_REDDET = os.getenv("UYGUNSUZ_FOTO_REDDET", "1") != "0"
 # Karekodla açılan vatandaş uygulaması (frontend: npm run build:kamu). Varsa /uygulama/ altında yayınlanır.
 VATANDAS_UYGULAMA = Path(os.getenv("VATANDAS_UYGULAMA", str(Path(__file__).resolve().parents[2] / "frontend" / "dist-kamu")))
+
+# Oturum belirteçlerinin imza anahtarı. .env'de yoksa her açılışta rastgele üretilir (o zaman sunucu yeniden
+# başlayınca herkesin oturumu düşer). Üretimde mutlaka .env / Azure ayarlarında sabit tutun.
+OTURUM_ANAHTARI = os.getenv("OTURUM_ANAHTARI") or __import__("secrets").token_urlsafe(32)
+# Açıklama (NLP) fotoğraftaki arızayla çelişirse ihbar geri çevrilir, vatandaş düzeltip yeniden gönderir.
+# "0" yapılırsa eski davranış: ihbar kabul edilir, panelde "çelişki" rozetiyle görünür.
+CELISKI_REDDET = os.getenv("CELISKI_REDDET", "1") != "0"

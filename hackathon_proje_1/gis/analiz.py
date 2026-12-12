@@ -22,15 +22,16 @@ def kumelenmeyen_kaydet(k):
     with baglan() as conn, conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO kumelenmeyen_ihbarlar (ihbar_no, neden, kaynak, sinif, aciklama, foto_yolu, yz_kontrol, konum)
-            VALUES (%(no)s, %(neden)s, %(kaynak)s, %(sinif)s, %(aciklama)s, %(foto)s, %(yz)s,
+            INSERT INTO kumelenmeyen_ihbarlar (ihbar_no, neden, kaynak, sinif, aciklama, foto_yolu, yz_kontrol,
+                                               vatandas_id, konum)
+            VALUES (%(no)s, %(neden)s, %(kaynak)s, %(sinif)s, %(aciklama)s, %(foto)s, %(yz)s, %(vid)s,
                     ST_SetSRID(ST_MakePoint(%(b)s, %(e)s), 4326)::geography)
             ON CONFLICT (ihbar_no) DO UPDATE SET neden = EXCLUDED.neden, yz_kontrol = EXCLUDED.yz_kontrol
             """,
             {"no": k["ihbar_no"], "neden": k["neden"], "kaynak": k.get("kaynak") or "vatandas",
              "sinif": k.get("sinif"), "aciklama": k.get("aciklama"), "foto": k.get("foto_yolu"),
              "yz": json.dumps(k["yz_kontrol"]) if k.get("yz_kontrol") else None,
-             "e": k["enlem"], "b": k["boylam"]})
+             "vid": k.get("vatandas_id"), "e": k["enlem"], "b": k["boylam"]})
 
 
 def kumelenmeyen_listele(durum="bekliyor"):

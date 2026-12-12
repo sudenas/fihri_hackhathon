@@ -27,10 +27,10 @@ export default function BildirimUyarisi({ kume, ihbar, onAc, onKapat }) {
     );
   }
   return (
-    <div className="bildirim" role="alert">
+    <div className={`bildirim ${kume.bildirim_gonder ? '' : 'yeni'}`} role="alert">
       <span className="bildirim-ikon"><Ikon ad="zil" /></span>
       <div onClick={onAc} className="bildirim-metin">
-        <b>{seviyeAdi(kume.oncelik_seviyesi).toLocaleUpperCase('tr')} · Öncelik puanı {kume.oncelik_skoru}/100</b>
+        <b>Yeni ihbar · {seviyeAdi(kume.oncelik_seviyesi)} · öncelik {kume.oncelik_skoru}/100</b>
         <span>{sinifAdi(kume.sinif)} → {kume.birim} bilgilendirildi ({kume.bildirim_sayisi} bildirim). Görmek için tıklayın.</span>
       </div>
       <button className="kapat" onClick={onKapat} aria-label="Kapat">×</button>
