@@ -2,7 +2,7 @@
 .v-sayfa { max-width: 480px; margin: 0 auto; min-height: 100%; background: #fff; font-size: 15px; display: flex; flex-direction: column; }
 .v-ust {
   background: var(--ana); color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px;
-  border-bottom: 4px solid var(--vurgu);
+  border-bottom: 4px solid var(--serit);
 }
 .v-ust > div { display: flex; flex-direction: column; gap: 1px; }
 .v-ust .v-kurum { font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; opacity: .85; }
