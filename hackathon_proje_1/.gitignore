@@ -9,6 +9,8 @@ data/processed/
 
 # Model ağırlıkları ve eğitim çıktıları (Drive'da duruyor)
 models/*.pt
+# BERTurk aciliyet modeli (442 MB, Drive'da)
+models/aciliyet_berturk/
 *.pt
 runs/
 
