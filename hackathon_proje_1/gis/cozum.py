@@ -26,7 +26,8 @@ class ZatenKapali(Exception):
 def kumeyi_coz(kume_id, notu=None):
     """Kümeyi kapatır (durum='kapali', cozulme_zamani=now()). Küme yoksa None, zaten kapalıysa ZatenKapali.
 
-    telefonlar: [{"ihbar_id", "telefon"}] izin vermiş ve henüz SMS almamış vatandaşlar.
+    telefonlar: [{"ihbar_id", "telefon", "eposta"}] izin vermiş ve henüz bildirim almamış vatandaşlar
+    (her satırda telefon ya da e-postadan en az biri dolu).
     """
     # Bağlantı with bloğunun İÇİNDE kapatılmaz: blok çıkışında commit kapalı bağlantıda 500 verir (#19, #22)
     sonuc = None
@@ -55,13 +56,14 @@ def _kapat(cur, kume_id, notu):
     cozulme, sinif, birim = cur.fetchone()
     cur.execute(
         """
-        SELECT id, telefon FROM ihbarlar
-        WHERE kume_id = %s AND bildirim_izni AND telefon IS NOT NULL AND bildirim_gonderildi IS NULL
+        SELECT id, telefon, eposta FROM ihbarlar
+        WHERE kume_id = %s AND bildirim_izni AND (telefon IS NOT NULL OR eposta IS NOT NULL)
+          AND bildirim_gonderildi IS NULL
         ORDER BY id
         """,
         (kume_id,),
     )
-    telefonlar = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
+    telefonlar = [{"ihbar_id": i, "telefon": t, "eposta": e} for i, t, e in cur.fetchall()]
     return {"kume_id": kume_id, "cozulme_zamani": cozulme.isoformat(), "sinif": sinif, "birim": birim,
             "telefonlar": telefonlar}
 
@@ -71,7 +73,7 @@ def sms_gonderildi(ihbar_idleri):
     if not ihbar_idleri:
         return
     with baglan() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE ihbarlar SET telefon = NULL, bildirim_gonderildi = now() WHERE id = ANY(%s)",
+        cur.execute("UPDATE ihbarlar SET telefon = NULL, eposta = NULL, bildirim_gonderildi = now() WHERE id = ANY(%s)",
                     (list(ihbar_idleri),))
     conn.close()
 
@@ -79,7 +81,7 @@ def sms_gonderildi(ihbar_idleri):
 def eski_telefonlari_sil(gun=TELEFON_SAKLAMA_GUN):
     """İş hiç kapanmazsa numara `gun` gün sonra silinir."""
     with baglan() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE ihbarlar SET telefon = NULL WHERE telefon IS NOT NULL "
+        cur.execute("UPDATE ihbarlar SET telefon = NULL, eposta = NULL WHERE (telefon IS NOT NULL OR eposta IS NOT NULL) "
                     "AND olusturma_zamani < now() - make_interval(days => %s)", (gun,))
         n = cur.rowcount
     conn.close()

@@ -13,7 +13,7 @@ export const KURUM = {
   kisaAd: 'Karabük',
   monogram: 'K',
   ilce: 'Karabük Merkez',
-  logolar: ['/kurum/logo.svg', '/kurum/logo.png'],
+  logolar: ['kurum/logo.svg', 'kurum/logo.png'].map((p) => import.meta.env.BASE_URL + p), // alt klasörde (Pages) de çalışsın
   prototipNotu: 'Hackathon prototipi. Resmi bir belediye hizmeti değildir.',
   renk: {
     ana: '#1a3f7c',        // logo mavisinin koyusu: üst çubuk, birincil düğmeler

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KentGözü</string>
+    <string name="title_activity_main">KentGözü</string>
+    <string name="package_name">com.kentgozu.vatandas</string>
+    <string name="custom_url_scheme">com.kentgozu.vatandas</string>
+</resources>

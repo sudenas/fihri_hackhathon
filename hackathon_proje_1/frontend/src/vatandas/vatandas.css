@@ -62,3 +62,98 @@
 
 .v-alt { padding: 12px 18px 18px; text-align: center; font-size: 11px; color: var(--soluk); border-top: 1px solid var(--cizgi); }
 .v-tik.red { background: #c62828; }
+
+/* Sekmeler: Belediye karnesi | Arıza bildir */
+.v-sekmeler { display: flex; background: var(--ana-zemin); padding: 4px; gap: 4px; margin: 12px 18px 0; border-radius: 12px; }
+.v-sekmeler button { flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--ana); }
+.v-sekmeler button.secili { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+/* Bildirim kanalı seçimi */
+.v-kanallar { display: flex; gap: 6px; }
+.v-kanallar button { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid #d3dae1; background: #fff; font-weight: 600; color: var(--ana); font-size: 14px; }
+.v-kanallar button.secili { border-color: var(--ana); background: var(--ana-zemin); }
+
+/* Belediye karnesi */
+.k-sayfa { padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.k-donem { display: flex; gap: 6px; }
+.k-donem button { border: 1px solid #d3dae1; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--soluk); }
+.k-donem button.secili { border-color: var(--ana); color: var(--ana); font-weight: 600; }
+.k-kartlar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.k-kartlar div { background: var(--zemin); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.k-kartlar b { font-size: 24px; color: var(--ana); line-height: 1.1; }
+.k-kartlar span { font-size: 12px; color: var(--soluk); }
+.k-kartlar .k-iyi b { color: var(--vurgu); }
+.k-kutu { border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px; }
+.k-baslik { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-weight: 600; color: var(--ana); font-size: 14px; }
+.k-cubuk { height: 10px; background: var(--zemin); border-radius: 999px; overflow: hidden; }
+.k-cubuk i { display: block; height: 100%; background: var(--vurgu); border-radius: 999px; }
+.k-grafik { width: 100%; height: 90px; display: block; }
+.k-grafik .k-gelen, .k-lejant .k-gelen { fill: #b8c6dc; background: #b8c6dc; }
+.k-grafik .k-cozulen, .k-lejant .k-cozulen { fill: var(--vurgu); background: var(--vurgu); }
+.k-lejant { display: flex; gap: 14px; font-size: 12px; color: var(--soluk); margin-top: 6px; }
+.k-lejant i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.k-birim, .k-son { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--cizgi); }
+.k-birim:last-child, .k-son:last-child { border-bottom: 0; }
+.k-birim > div, .k-son > div { flex: 1; display: flex; flex-direction: column; }
+.k-birim b, .k-son b { font-size: 14px; }
+.k-birim span, .k-son span { font-size: 12px; color: var(--soluk); }
+.k-birim small, .k-son small { color: var(--soluk); font-size: 12px; white-space: nowrap; }
+.k-tik { width: 24px; height: 24px; border-radius: 50%; background: var(--vurgu-zemin); color: var(--vurgu); display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+.k-dip { margin: 0; line-height: 1.45; }
+
+/* Belediye başarıları grafikleri */
+.b-kahraman { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ana); color: #fff; border-radius: 14px; padding: 16px; }
+.b-kahraman > div { display: flex; flex-direction: column; gap: 2px; }
+.b-kahraman span { font-size: 13px; opacity: .85; }
+.b-kahraman b { font-size: 24px; line-height: 1.15; }
+.b-halka { width: 84px; height: 84px; flex: none; }
+.b-halka circle { fill: none; stroke-width: 9; }
+.b-halka-zemin { stroke: rgba(255,255,255,.2); }
+.b-halka-dolu { stroke: #7fd1a6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 42px 42px; }
+.b-halka text { fill: #fff; font-size: 17px; font-weight: 700; }
+.b-grafik { width: 100%; height: auto; display: block; }
+.b-izgara { stroke: var(--cizgi); stroke-width: 1; }
+.b-alan { fill: var(--vurgu); opacity: .14; }
+.b-cizgi { fill: none; stroke: var(--vurgu); stroke-width: 2.5; stroke-linejoin: round; }
+.b-cizgi-gelen { fill: none; stroke: #8fa3c2; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.b-nokta { fill: var(--vurgu); }
+.k-lejant .b-l-cozulen { background: var(--vurgu); }
+.k-lejant .b-l-gelen { background: #8fa3c2; }
+.b-hiz { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.b-hiz-sutun { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.b-hiz-sutun i { width: 100%; max-width: 26px; background: var(--ana-acik); border-radius: 4px 4px 0 0; opacity: .85; }
+.b-hiz-sutun small { font-size: 10px; color: var(--soluk); }
+.b-hiz-sutun span { font-size: 10px; color: var(--soluk); white-space: nowrap; }
+.b-birim { padding: 6px 0; }
+.b-birim-ust { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.b-birim-ust b { color: var(--vurgu); }
+.b-kucuk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.b-kucuk div { background: var(--zemin); border-radius: 10px; padding: 10px 8px; text-align: center; display: flex; flex-direction: column; }
+.b-kucuk b { font-size: 18px; color: var(--ana); }
+.b-kucuk span { font-size: 11px; color: var(--soluk); }
+.b-egilim { margin: -2px 0 10px; font-size: 13px; font-weight: 600; color: var(--soluk); }
+.b-egilim.iyi { color: var(--vurgu); }
+.b-egilim span { font-weight: 400; color: var(--soluk); }
+
+/* Belediye başarıları penceresi (açılışta) */
+.v-ust { position: relative; }
+.v-basari-dugme { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; background: transparent; color: #fff;
+  border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.v-basari-dugme svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.p-arka { position: fixed; inset: 0; background: rgba(15, 25, 45, .55); display: flex; align-items: flex-end; justify-content: center;
+  z-index: 2000; animation: p-sol .2s ease-out; }
+.p-pencere { background: #fff; width: 100%; max-width: 480px; max-height: 92vh; border-radius: 18px 18px 0 0; display: flex; flex-direction: column;
+  overflow: hidden; animation: p-yukari .25s ease-out; }
+@media (min-width: 560px) { .p-arka { align-items: center; } .p-pencere { border-radius: 18px; } }
+.p-ust { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; border-bottom: 1px solid var(--cizgi); }
+.p-ust > div { display: flex; flex-direction: column; }
+.p-ust span { font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--soluk); }
+.p-ust b { font-size: 18px; color: var(--ana); }
+.p-kapat { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--zemin); font-size: 15px; color: var(--soluk); flex: none; }
+.p-kapat:hover { background: var(--cizgi); }
+.p-icerik { overflow-y: auto; flex: 1; }
+.p-icerik .k-sayfa { padding-top: 12px; }
+.p-alt { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--cizgi); font-size: 14px; color: var(--soluk); }
+.p-alt input { width: 18px; height: 18px; }
+@keyframes p-sol { from { opacity: 0; } }
+@keyframes p-yukari { from { transform: translateY(40px); opacity: 0; } }

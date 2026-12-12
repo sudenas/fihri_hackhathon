@@ -23,3 +23,7 @@ backend/yuklemeler/
 # Bozulma risk modeli: veri Colab/iklim/veri_indir.py ile iner, model Drive'da
 iklim/veri/
 models/*.joblib
+
+# Android paketi (GitHub Releases ile paylaşılır, repoya girmez)
+*.apk
+*.mp4

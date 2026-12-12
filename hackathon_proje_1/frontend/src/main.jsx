@@ -9,7 +9,8 @@ import { KURUM, temayiUygula } from './kurum.js'
 temayiUygula()
 
 // İki ayrı uygulama: /vatandas → ihbar gönderme, diğer her yol → belediye paneli.
-const vatandas = window.location.pathname.startsWith('/vatandas')
+// Android uygulaması ve karekodla açılan demo yalnızca vatandaş yüzünü derler (VITE_UYGULAMA=vatandas).
+const vatandas = import.meta.env.VITE_UYGULAMA === 'vatandas' || window.location.pathname.startsWith('/vatandas')
 document.title = vatandas ? `Arıza Bildir · ${KURUM.ad}` : `Altyapı Arıza Paneli · ${KURUM.ad}`
 
 createRoot(document.getElementById('root')).render(

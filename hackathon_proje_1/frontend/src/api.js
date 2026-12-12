@@ -318,7 +318,7 @@ export async function getKritikNoktalar() {
 /** POST /ihbar (multipart: foto, aciklama, enlem, boylam) -> {ihbar_no, durum, kategori?, birim?, mesaj} */
 // telefon: isteğe bağlı, yalnızca "düzeltildi" SMS'i için; bildirim_izni olmadan gönderilmez.
 // Yanıt durum: 'iletildi' | 'inceleme' | 'soru' (yakında düzeltilmiş yer, bkz. ihbarYanitla) | 'eski_goruntu'
-export async function postIhbar({ foto, aciklama, enlem, boylam, telefon, sorunTuru = 'otomatik' }) {
+export async function postIhbar({ foto, aciklama, enlem, boylam, telefon, eposta, sorunTuru = 'otomatik' }) {
   if (MOCK) return mockIhbar({ foto, aciklama, enlem, boylam, telefon, sorunTuru });
   const fd = new FormData();
   fd.append('foto', foto);
@@ -327,10 +327,9 @@ export async function postIhbar({ foto, aciklama, enlem, boylam, telefon, sorunT
   fd.append('aciklama', aciklama);
   fd.append('enlem', String(enlem));
   fd.append('boylam', String(boylam));
-  if (telefon) {
-    fd.append('telefon', telefon);
-    fd.append('bildirim_izni', 'true');
-  }
+  if (telefon) fd.append('telefon', telefon);
+  if (eposta) fd.append('eposta', eposta);
+  if (telefon || eposta) fd.append('bildirim_izni', 'true'); // KVKK onay kutusu işaretlenmeden gönderilmez
   return vatandasYanitDuzelt(await (await istek('/ihbar', { method: 'POST', body: fd })).json());
 }
 
@@ -369,6 +368,48 @@ export async function incelemeKarar(ihbarId, karar) {
   if (MOCK) return mockIncelemeKarar(ihbarId, karar);
   return (await istek(`/panel/inceleme/${encodeURIComponent(ihbarId)}/${karar === 'onayla' ? 'onayla' : 'reddet'}`,
     { method: 'POST' }, true)).json();
+}
+
+/** E-posta -> küçük harf; geçersizse null (backend/app/bildirim.py > eposta_duzelt ile aynı kural). */
+export function epostaDuzelt(girdi) {
+  const e = String(girdi || '').trim().toLowerCase();
+  return e.length <= 254 && /^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$/.test(e) ? e : null;
+}
+
+/** GET /kamu/karne?gun=30: herkese açık belediye karnesi (kişisel veri yok). */
+export async function getKarne(gun = 30) {
+  if (MOCK) return mockKarne(gun);
+  return (await istek(`/kamu/karne?gun=${gun}`)).json();
+}
+
+function mockKarne(gun) {
+  const bugun = new Date();
+  const gunluk = Array.from({ length: gun }, (_, i) => {
+    const d = new Date(bugun); d.setDate(d.getDate() - (gun - 1 - i));
+    const gelen = 3 + ((i * 7) % 6), cozulen = Math.max(0, gelen - 1 - (i % 3));
+    return { tarih: d.toISOString().slice(0, 10), gelen, cozulen };
+  });
+  const top = (a) => gunluk.reduce((s, g) => s + g[a], 0);
+  return {
+    donem_gun: gun, gelen_ihbar: top('gelen'), cozulen_is: top('cozulen'), acik_is: 22, ortalama_cozum_saat: 31.5,
+    kamera_tespiti: 9, yapay_zeka_elenen: 2,
+    birimler: [
+      { birim: 'Fen İşleri Müdürlüğü', cozulen_is: 41, acik_is: 13, ortalama_cozum_saat: 36.2 },
+      { birim: 'Su ve Kanalizasyon İdaresi', cozulen_is: 27, acik_is: 6, ortalama_cozum_saat: 22.8 },
+      { birim: 'Elektrik / Aydınlatma Birimi', cozulen_is: 18, acik_is: 3, ortalama_cozum_saat: 12.4 },
+    ],
+    gunluk,
+    son_duzeltilenler: [
+      { tur: 'yol çukuru', birim: 'Fen İşleri Müdürlüğü', tarih: '12 Aralık' },
+      { tur: 'su arızası', birim: 'Su ve Kanalizasyon İdaresi', tarih: '12 Aralık' },
+      { tur: 'elektrik arızası', birim: 'Elektrik / Aydınlatma Birimi', tarih: '11 Aralık' },
+    ],
+    haftalik_cozum: [52, 47, 44, 39, 35, 31, 28, 24].map((h, i) => {
+      const d = new Date(bugun); d.setDate(d.getDate() - d.getDay() + 1 - (7 - i) * 7);
+      return { hafta_basi: d.toISOString().slice(0, 10), adet: 12 + i * 2, ortalama_saat: h };
+    }),
+    guncelleme: bugun.toISOString(), ornek: true,
+  };
 }
 
 /** Türkiye cep numarası -> +905XXXXXXXXX; geçersizse null. */
