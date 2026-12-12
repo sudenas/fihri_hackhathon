@@ -1,6 +1,8 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getKume, getKumeler, mockSifirla, panelAnahtariKaydet, YetkiHatasi, MOCK, API_URL } from './api';
+import {
+  getKume, getKumeler, getYogunBolgeler, getKritikNoktalar, mockSifirla, panelAnahtariKaydet, YetkiHatasi, MOCK, API_URL,
+} from './api';
 import { BIRIMLER, SEVIYE_RENK } from './sabitler';
 import OncelikHaritasi from './components/OncelikHaritasi';
 import IsListesi from './components/IsListesi';
@@ -52,6 +54,21 @@ export default function App() {
     const t = setInterval(yenile, YENILEME_MS);
     return () => clearInterval(t);
   }, [yenile]);
+
+  // Harita katmanları. Hata verirlerse panelin geri kalanı etkilenmez (yalnızca konsola yazılır).
+  const [bolgeler, setBolgeler] = useState(null);
+  const [kritikNoktalar, setKritikNoktalar] = useState(null);
+  const yetkili = sonGuncelleme != null && !anahtarGerekli;
+  useEffect(() => {
+    if (!yetkili || kritikNoktalar) return;
+    getKritikNoktalar().then(setKritikNoktalar).catch((e) => console.warn('[panel] kritik noktalar:', e.message));
+  }, [yetkili, kritikNoktalar]);
+  useEffect(() => {
+    if (!yetkili) return;
+    let iptal = false;
+    getYogunBolgeler(birim).then((v) => !iptal && setBolgeler(v)).catch((e) => console.warn('[panel] yoğun bölgeler:', e.message));
+    return () => { iptal = true; };
+  }, [yetkili, birim, sonGuncelleme]);
 
   const kumeler = useMemo(
     () => tumKumeler.filter((k) => !birim || k.birim === birim),
@@ -150,7 +167,10 @@ export default function App() {
         </aside>
 
         <HataSiniri ad="Harita" anahtar={sonGuncelleme?.getTime()}>
-          <OncelikHaritasi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} sekme={birim} />
+          <OncelikHaritasi
+            kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} sekme={birim}
+            bolgeler={bolgeler} kritikNoktalar={kritikNoktalar}
+          />
         </HataSiniri>
 
         {detay && (

@@ -173,6 +173,20 @@ export async function getKume(id) {
   return kumeDuzelt(await (await istek(`/panel/kume/${id}`, {}, true)).json());
 }
 
+/** Harita katmanları: yoğun arıza bölgeleri (gis/yogun_bolgeler.py, DBSCAN) ve kritik noktalar (OSM). GeoJSON. */
+const BOS_GEOJSON = { type: 'FeatureCollection', features: [] };
+export async function getYogunBolgeler(birim = '') {
+  if (MOCK) return mockYogunBolgeler(birim);
+  const q = birim ? `?birim=${encodeURIComponent(birim)}` : '';
+  const v = await (await istek(`/panel/yogun-bolgeler${q}`, {}, true)).json();
+  return v?.features ? v : BOS_GEOJSON;
+}
+export async function getKritikNoktalar() {
+  if (MOCK) return MOCK_KRITIK;
+  const v = await (await istek('/panel/kritik-noktalar', {}, true)).json();
+  return v?.features ? v : BOS_GEOJSON;
+}
+
 /* ---------------- Vatandaş uygulaması ---------------- */
 
 /** POST /ihbar (multipart: foto, aciklama, enlem, boylam) -> {ihbar_no, durum, kategori?, birim?, mesaj} */
@@ -189,7 +203,7 @@ export async function postIhbar({ foto, aciklama, enlem, boylam }) {
 /* ---------------- Sahte (mock) backend ----------------
    Veri gis/sorgular.py > kume_detay() şeklinde localStorage'da tutulur; vatandaş sekmesinden
    gönderilen ihbar aynı tarayıcıdaki panel sekmesinde de görünür (demo için). */
-const ANAHTAR = 'fihri_mock_kumeler_v2';
+const ANAHTAR = 'fihri_mock_kumeler_v3';
 
 function mockOku() {
   try {
@@ -199,6 +213,43 @@ function mockOku() {
   return structuredClone(ornekKumeler);
 }
 const mockYaz = (liste) => localStorage.setItem(ANAHTAR, JSON.stringify(liste));
+
+// Sahte kritik noktalar (gis/sorgular.py > kritik_noktalar şekli; Karabük demo verisine yakın)
+const nokta = (tur, ad, enlem, boylam) => ({ type: 'Feature', properties: { tur, ad }, geometry: { type: 'Point', coordinates: [boylam, enlem] } });
+const MOCK_KRITIK = { type: 'FeatureCollection', features: [
+  nokta('hastane', 'KBÜ Eğitim ve Araştırma Hastanesi', 41.20460, 32.62750),
+  nokta('okul', 'Karabük Anadolu Lisesi', 41.20850, 32.61920),
+  nokta('okul', 'Atatürk İlkokulu', 41.20640, 32.62560),
+  nokta('okul', 'Cumhuriyet Ortaokulu', 41.20380, 32.63600),
+] };
+
+// Sahte yoğun bölgeler: gis/yogun_bolgeler.py'ye benzer (75 m içinde en az 3 açık küme -> çokgen).
+function mockYogunBolgeler(birim) {
+  const ks = mockOku().filter((k) => k.durum === 'acik' && (!birim || k.birim === birim));
+  const kalan = new Set(ks.map((k) => k.id));
+  const bolgeler = [];
+  for (const k of ks) {
+    if (!kalan.has(k.id)) continue;
+    const grup = ks.filter((x) => kalan.has(x.id) && metreFark(k, x) <= 75);
+    if (grup.length < 3) continue;
+    grup.forEach((x) => kalan.delete(x.id));
+    const me = grup.reduce((s, x) => s + x.enlem, 0) / grup.length;
+    const mb = grup.reduce((s, x) => s + x.boylam, 0) / grup.length;
+    const r = 20 + Math.max(...grup.map((x) => metreFark({ enlem: me, boylam: mb }, x)));
+    const halka = Array.from({ length: 25 }, (_, i) => {
+      const a = (i / 24) * 2 * Math.PI;
+      return [mb + (r * Math.cos(a)) / (111320 * Math.cos((me * Math.PI) / 180)), me + (r * Math.sin(a)) / 110540];
+    });
+    bolgeler.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [halka] }, properties: {
+      bolge_id: bolgeler.length + 1, ariza_sayisi: grup.length,
+      bildirim_sayisi: grup.reduce((s, x) => s + x.bildirim_sayisi, 0),
+      en_yuksek_oncelik_skoru: Math.max(...grup.map((x) => x.oncelik_skoru)),
+      p1_sayisi: grup.filter((x) => x.oncelik_seviyesi === 'P1').length,
+      kume_idler: grup.map((x) => x.id),
+    } });
+  }
+  return { type: 'FeatureCollection', features: bolgeler };
+}
 export function mockSifirla() { localStorage.removeItem(ANAHTAR); }
 
 // Fotoğrafı küçültüp data URL yapar (blob URL başka sekmede açılmaz).
@@ -250,7 +301,7 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
     bbox: [w * 0.3, h * 0.45, w * 0.7, h * 0.8].map(Math.round), alan_orani: 0.14,
     tadilat_talimati: TALIMAT[sinif] || null, hasar_siddeti_puani: SIDDET[sinif], aciliyet_puani: ap,
     risk_ifadeleri: risk, celiski: false, enlem, boylam, olusturma_zamani: simdi,
-    ...(kategori === 'cukur' && { derinlik: { goreli: 0.55, seviye: 'orta', malzeme_kg: 70 } }),
+    ...(kategori === 'cukur' && { derinlik: { goreli: 0.55, z_skoru: 3.3, seviye: 'orta', tahmini_derinlik_cm: 6, alan_m2: 0.5, malzeme_kg: 79 } }),
   };
   let k = liste.find((x) => x.kategori === kategori && x.durum === 'acik' && metreFark(x, ihbar) <= 15);
   if (k) {
