@@ -13,6 +13,7 @@ export const SINIF_ADI = {
   su_arizasi: 'Su arızası',
   elektrik_arizasi: 'Elektrik arızası',
   kaldirim_tabela_hasari: 'Kaldırım / tabela hasarı',
+  tikali_mazgal: 'Tıkalı mazgal',
 };
 
 export const SEVIYE_RENK = { P1: '#d32f2f', P2: '#f57c00', P3: '#f2b705' };

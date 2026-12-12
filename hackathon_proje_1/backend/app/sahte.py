@@ -13,6 +13,7 @@ _RISK = {"kıvılcım": 6, "açık kablo": 6, "kablo sark": 5, "elektrik çarp":
          "okul": 3, "hastane": 3, "çocuk": 3, "yaşlı": 3, "gece": 2, "acil": 2}
 _KATEGORI_IPUCU = {"elektrik_arizasi": ["kıvılcım", "kablo", "direk", "elektrik", "trafo", "lamba"],
                    "su_arizasi": ["su", "boru", "mazgal", "kanalizasyon", "taşkın"],
+                   "tikali_mazgal": ["mazgal", "ızgara", "rögar", "logar", "tıkan", "su birik", "göllen"],
                    "cukur": ["çukur", "asfalt", "yol çöktü", "göçük"],
                    "kaldirim_tabela_hasari": ["kaldırım", "tabela", "levha", "bordür"]}
 
@@ -23,7 +24,9 @@ def aciliyet(aciklama, yolo_sinif):
     puan = min(15, sum(_RISK[k] for k in bulunan))
     ana = "cukur" if (yolo_sinif or "").startswith("cukur") else yolo_sinif
     metin_kat = {k for k, ip in _KATEGORI_IPUCU.items() if any(i in m for i in ip)}
-    celiski = bool(metin_kat) and ana is not None and ana not in metin_kat
+    # Tıkalı mazgal vatandaşın seçimi; metin su/mazgal diyorsa uyumludur
+    uyumlu = {ana, "su_arizasi"} if ana == "tikali_mazgal" else {ana}
+    celiski = bool(metin_kat) and ana is not None and not (metin_kat & uyumlu)
     return {"aciliyet_puani": puan, "risk_ifadeleri": bulunan, "celiski": celiski,
             "celiski_aciklama": (f"Açıklama {', '.join(sorted(metin_kat))} diyor, fotoğraf {ana} gösteriyor; inceleme gerekli."
                                  if celiski else ""),
@@ -35,7 +38,8 @@ _kumeler = {}
 _kilit = threading.Lock()
 YARICAP_M, KOK_NEDEN_M = 15, 20
 _ANA_KATEGORI = {"cukur_yuzeysel": "cukur", "cukur_orta": "cukur", "cukur_derin_cokme": "cukur",
-                 "su_arizasi": "su", "elektrik_arizasi": "elektrik", "kaldirim_tabela_hasari": "kaldirim_tabela"}
+                 "su_arizasi": "su", "elektrik_arizasi": "elektrik", "kaldirim_tabela_hasari": "kaldirim_tabela",
+                 "tikali_mazgal": "mazgal"}
 
 
 def _mesafe(a1, b1, a2, b2):

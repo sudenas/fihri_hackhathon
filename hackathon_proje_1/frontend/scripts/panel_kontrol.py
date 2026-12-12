@@ -28,7 +28,7 @@ if hasattr(sys.stdout, "reconfigure"):
 PANEL = "http://localhost:5173"
 BIRIMLER = {"Fen İşleri Müdürlüğü", "Su ve Kanalizasyon İdaresi", "Elektrik / Aydınlatma Birimi"}
 SINIFLAR = {"cukur_yuzeysel", "cukur_orta", "cukur_derin_cokme",
-            "su_arizasi", "elektrik_arizasi", "kaldirim_tabela_hasari"}
+            "su_arizasi", "elektrik_arizasi", "kaldirim_tabela_hasari", "tikali_mazgal"}
 
 hatalar = 0
 _cors_bildirildi = False

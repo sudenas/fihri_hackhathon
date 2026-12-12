@@ -21,7 +21,7 @@ __all__ = ["kaydet_ve_kumele", "kumeleri_listele", "kume_getir"]
 
 TEKILLESTIRME_YARICAPI_M = 15
 
-# YOLO sınıfı -> ana kategori
+# YOLO sınıfı (ve vatandaşın seçtiği tikali_mazgal) -> ana kategori
 KATEGORI = {
     "cukur_yuzeysel": "cukur",
     "cukur_orta": "cukur",
@@ -29,6 +29,7 @@ KATEGORI = {
     "su_arizasi": "su",
     "elektrik_arizasi": "elektrik",
     "kaldirim_tabela_hasari": "kaldirim_tabela",
+    "tikali_mazgal": "mazgal",  # YOLO'da yok; vatandaş seçer. Su arızasıyla tekilleşmez, kök neden sayılmaz
 }
 
 # Ana kategori -> sorumlu birim
@@ -36,6 +37,7 @@ BIRIM = {
     "cukur": "Fen İşleri Müdürlüğü",
     "kaldirim_tabela": "Fen İşleri Müdürlüğü",
     "su": "Su ve Kanalizasyon İdaresi",
+    "mazgal": "Su ve Kanalizasyon İdaresi",
     "elektrik": "Elektrik / Aydınlatma Birimi",
 }
 

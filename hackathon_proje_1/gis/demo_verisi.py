@@ -33,7 +33,11 @@ SINIF_BILGISI = {
     "su_arizasi": (34, None, "Yoldan sürekli su akıyor, kaldırıma kadar taşmış."),
     "elektrik_arizasi": (40, None, "Sokak lambası direğinden kablolar sarkıyor, akşam karanlık oluyor."),
     "kaldirim_tabela_hasari": (18, None, "Kaldırım taşları kırılmış, yayalar takılıyor."),
+    # Vatandaşın formda seçtiği sınıf (YOLO'da yok); sel uyarısındaki "sağanaktan önce açılacak mazgallar" buradan gelir
+    "tikali_mazgal": (22, "Mazgal Izgarası ve Bağlantı Hattı Temizliği (vidanjör / kanal açma)",
+                      "Mazgal yaprak ve çöple tıkanmış, yağmur yağınca yolda su birikiyor."),
 }
+VATANDAS_SINIFLARI = {"tikali_mazgal"}  # güven/kutu yok: fotoğraf yalnızca kanıt
 ANINDA_BILDIRIM = {"elektrik_arizasi", "cukur_derin_cokme"}  # cukur_karar.py ile aynı
 
 # Demo çukurlarının derinliği: backend/app/derinlik.py çıktısıyla aynı biçim ve sabitler
@@ -142,6 +146,13 @@ DEMO = [
     # 7) Ağız ve Diş Sağlığı Hastanesi yakını
     (kaydir(DIS_HASTANESI, 100, 0), "su_arizasi", 6, None),
     (kaydir(DIS_HASTANESI, 0, 60), "kaldirim_tabela_hasari", 6, "Hastane yolundaki kaldırım çökmüş."),
+    # 8) Tıkalı mazgallar (vatandaş seçimi): sağanak senaryosunda sel uyarısı listesine bunlar girer
+    (yol_uzerinde("Atatürk Bulvarı", 120), "tikali_mazgal", 7, None),
+    (kaydir(yol_uzerinde("Atatürk Bulvarı", 120), 2, 3), "tikali_mazgal", 8, "Bulvardaki mazgal tamamen dolmuş, geçen yağmurda dükkânlara su girdi."),
+    (kaydir(KURTULUS_OKULU, 60, -30), "tikali_mazgal", 9, "Okul önündeki mazgal tıkalı, yağmurda çocuklar suyun içinden geçiyor."),
+    (yol_uzerinde("Gerede-Karabük yolu", 500), "tikali_mazgal", 6, "Yol kenarındaki ızgara toprakla dolmuş."),
+    (yol_uzerinde("1002. Cadde", 180), "tikali_mazgal", 5, None),
+    (kaydir(HASTANE, -60, 40), "tikali_mazgal", 8, "Hastane yolundaki mazgal tıkalı, yağmurda göl oluyor."),
 ]
 
 
@@ -160,7 +171,7 @@ def yukle():
             "sinif": sinif, "enlem": enlem, "boylam": boylam,
             "aciklama": aciklama or ornek,
             "foto_yolu": None,  # demo ihbarlarının gerçek fotoğrafı yok; panel "fotoğraf yok" göstermeli
-            "guven": round(0.72 + (i % 5) * 0.05, 2),
+            "guven": None if sinif in VATANDAS_SINIFLARI else round(0.72 + (i % 5) * 0.05, 2),
             "tadilat_talimati": talimat,
             "hasar_siddeti_puani": hasar,
             "aciliyet_puani": aciliyet,

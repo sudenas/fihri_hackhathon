@@ -112,20 +112,28 @@ def ihbar(sinif, kuzey_m=0, **ek):
 try:
     su_k = kaydet_ve_kumele(ihbar("su_arizasi"))["kume_id"]
     cukur_k = kaydet_ve_kumele(ihbar("cukur_orta", 10, derinlik={"seviye": "orta", "malzeme_kg": 388}))["kume_id"]
-    uzak_k = kaydet_ve_kumele(ihbar("cukur_yuzeysel", 300))["kume_id"]          # su arızasından uzak
-    kapali_su = kaydet_ve_kumele(ihbar("su_arizasi", 600))["kume_id"]
-    kume_idler += [su_k, cukur_k, uzak_k, kapali_su]
-    kumeyi_coz(kapali_su, "TEST")
+    uzak_k = kaydet_ve_kumele(ihbar("cukur_yuzeysel", 300))["kume_id"]
+    mazgal_k = kaydet_ve_kumele(ihbar("tikali_mazgal", 5, guven=None, hasar_siddeti_puani=22))["kume_id"]
+    mazgal2 = kaydet_ve_kumele(ihbar("tikali_mazgal", 7, guven=None, hasar_siddeti_puani=22))
+    kapali_mazgal = kaydet_ve_kumele(ihbar("tikali_mazgal", 600, guven=None))["kume_id"]
+    kume_idler += [su_k, cukur_k, uzak_k, mazgal_k, kapali_mazgal]
+    kumeyi_coz(kapali_mazgal, "TEST")
+
+    kontrol("Tıkalı mazgal ayrı küme (su arızasıyla birleşmez)", mazgal_k != su_k)
+    kontrol("Yakındaki 2. mazgal ihbarı aynı kümeye", mazgal2["kume_id"] == mazgal_k and mazgal2["bildirim_sayisi"] == 2,
+            (mazgal2["kume_id"], mazgal2["bildirim_sayisi"]))
+    md = kume_detay(mazgal_k)
+    kontrol("Mazgal: Su ve Kanalizasyon İdaresi, kategori mazgal",
+            (md["birim"], md["kategori"]) == ("Su ve Kanalizasyon İdaresi", "mazgal"), (md["birim"], md["kategori"]))
 
     noktalar = {n["kume_id"]: n for n in ik.saganak_oncesi_noktalar(limit=500)}
-    kontrol("Açık su arızası listede", su_k in noktalar and noktalar[su_k]["neden"].startswith("Açık su"),
-            noktalar.get(su_k, {}).get("neden"))
-    kontrol("10 m'deki çukur kök nedenle listede",
-            cukur_k in noktalar and "kök neden" in noktalar[cukur_k]["neden"], noktalar.get(cukur_k, {}).get("neden"))
-    kontrol("Uzaktaki çukur ve kapalı su arızası yok", uzak_k not in noktalar and kapali_su not in noktalar)
-    sira = list(noktalar)
-    kontrol("Su arızaları önce", all(noktalar[i]["sinif"] == "su_arizasi"
-                                     for i in sira[:sum(n["sinif"] == "su_arizasi" for n in noktalar.values())]))
+    kontrol("Açık tıkalı mazgal listede", mazgal_k in noktalar and noktalar[mazgal_k]["neden"].startswith("Tıkalı mazgal"),
+            noktalar.get(mazgal_k, {}).get("neden"))
+    kontrol("Açık su arızası listede DEĞİL (ayrı iş)", su_k not in noktalar)
+    kontrol("Kök neden uyarılı çukur listede DEĞİL", cukur_k not in noktalar and uzak_k not in noktalar)
+    kontrol("Kapalı mazgal listede değil", kapali_mazgal not in noktalar)
+    kontrol("Listede yalnız tikali_mazgal", all(n["sinif"] == "tikali_mazgal" for n in noktalar.values()),
+            sorted({n["sinif"] for n in noktalar.values()}))
     kontrol("Kişisel veri yok", all("telefon" not in n for n in noktalar.values()))
 
     d = kume_detay(cukur_k)

@@ -1,7 +1,7 @@
 """İklim katmanı (Kişi 3): iklim/risk.py modellerini veritabanına, panele ve haftalık analize bağlar.
 
 iklim_riski(senaryo=None)        -> dict   GET /panel/iklim (bozulma + sel riski, 1 saat önbellek)
-saganak_oncesi_noktalar(limit)   -> [dict] sel uyarısında "yağmurdan önce açılacak mazgallar"
+saganak_oncesi_noktalar(limit)   -> [dict] sel uyarısında açık "tıkalı mazgal" kümeleri
 donem_verisi(gun)                -> dict   haftalık analiz için veritabanı kısmı (su ihbarları, karbon)
 iklim_analizi(gun, donem=None)   -> dict   haftalık analizin "iklim" bölümü (sözleşme: SOZLESME.md)
 
@@ -102,9 +102,10 @@ def _hava_gunleri():
 
 # ---------------- B) sel uyarısı ----------------
 def saganak_oncesi_noktalar(limit=20):
-    """Açık su arızası kümeleri + 20 m içinde açık su arızası olan (kök neden uyarılı) kümeler.
+    """Sağanaktan önce açılacak mazgallar: vatandaşın "tıkalı mazgal" diye bildirdiği açık kümeler.
 
-    Önce su arızaları, sonra öncelik skoru. Telefon vb. kişisel veri içermez.
+    Yalnızca tikali_mazgal sınıfı (kategori 'mazgal'); açık su arızası (patlak boru, sızıntı) ayrı bir iştir
+    ve bu listeye girmez. Öncelik skoru ve bildirim sayısına göre sıralanır. Kişisel veri içermez.
     """
     if __package__:
         from .veritabani import baglan
@@ -114,11 +115,10 @@ def saganak_oncesi_noktalar(limit=20):
         cur.execute(
             """
             SELECT id, sinif, birim, ST_Y(merkez::geometry), ST_X(merkez::geometry), bildirim_sayisi,
-                   oncelik_skoru, oncelik_seviyesi, kok_neden_uyarilari, kategori = 'su'
+                   oncelik_skoru, oncelik_seviyesi
             FROM kumeler
-            WHERE durum = 'acik'
-              AND (kategori = 'su' OR cardinality(kok_neden_uyarilari) > 0)
-            ORDER BY (kategori = 'su') DESC, oncelik_skoru DESC, bildirim_sayisi DESC, id
+            WHERE durum = 'acik' AND kategori = 'mazgal'
+            ORDER BY oncelik_skoru DESC, bildirim_sayisi DESC, id
             LIMIT %s
             """,
             (limit,),
@@ -126,9 +126,8 @@ def saganak_oncesi_noktalar(limit=20):
         satirlar = cur.fetchall()
     conn.close()
     return [{"kume_id": i, "sinif": s, "birim": b, "enlem": e, "boylam": bo, "bildirim_sayisi": n,
-             "oncelik_skoru": sk, "oncelik_seviyesi": sv, "kok_neden_uyarilari": list(kn or []),
-             "neden": "Açık su arızası / tıkalı mazgal" if su else "Yakında açık su arızası (kök neden)"}
-            for i, s, b, e, bo, n, sk, sv, kn, su in satirlar]
+             "oncelik_skoru": sk, "oncelik_seviyesi": sv, "neden": "Tıkalı mazgal (vatandaş ihbarı)"}
+            for i, s, b, e, bo, n, sk, sv in satirlar]
 
 
 # ---------------- D) haftalık analiz ----------------

@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 from . import ayarlar, derinlik
 
 sys.path.insert(0, str(ayarlar.KOK / "scripts"))
-from cukur_karar import karar  # noqa: E402
+from cukur_karar import karar, vatandas_karari  # noqa: E402
 
 _model = None
 _kilit = threading.RLock()  # model() aynı kilidi içeriden tekrar alır
@@ -31,6 +31,16 @@ def model():
 
 def ana_kategori(sinif):
     return "cukur" if sinif.startswith("cukur") else sinif
+
+
+def vatandas_secimi(foto_yolu, sinif):
+    """Vatandaşın formda seçtiği sınıf (ör. tikali_mazgal). YOLO çalışmaz; fotoğraf yalnızca kanıt (boyutu okunur)."""
+    img = ImageOps.exif_transpose(Image.open(foto_yolu))
+    k = vatandas_karari(sinif)
+    k["bbox"] = k.pop("bbox_xyxy")
+    k["ana_kategori"] = ana_kategori(sinif)
+    return {"boyut": list(img.size), "tespit_sayisi": 0, "ana_tespit": k, "tespitler": [],
+            "sinif_kaynagi": "vatandas_secimi"}
 
 
 def analiz_goruntu(foto_yolu):

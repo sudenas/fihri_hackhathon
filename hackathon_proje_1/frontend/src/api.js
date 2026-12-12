@@ -318,10 +318,12 @@ export async function getKritikNoktalar() {
 /** POST /ihbar (multipart: foto, aciklama, enlem, boylam) -> {ihbar_no, durum, kategori?, birim?, mesaj} */
 // telefon: isteğe bağlı, yalnızca "düzeltildi" SMS'i için; bildirim_izni olmadan gönderilmez.
 // Yanıt durum: 'iletildi' | 'inceleme' | 'soru' (yakında düzeltilmiş yer, bkz. ihbarYanitla) | 'eski_goruntu'
-export async function postIhbar({ foto, aciklama, enlem, boylam, telefon }) {
-  if (MOCK) return mockIhbar({ foto, aciklama, enlem, boylam, telefon });
+export async function postIhbar({ foto, aciklama, enlem, boylam, telefon, sorunTuru = 'otomatik' }) {
+  if (MOCK) return mockIhbar({ foto, aciklama, enlem, boylam, telefon, sorunTuru });
   const fd = new FormData();
   fd.append('foto', foto);
+  // 'tikali_mazgal': YOLO'da yok, sınıf vatandaşın seçimi; fotoğraf yalnızca kanıt (backend > sorun_turu)
+  fd.append('sorun_turu', sorunTuru);
   fd.append('aciklama', aciklama);
   fd.append('enlem', String(enlem));
   fd.append('boylam', String(boylam));
@@ -478,17 +480,17 @@ async function kucukFoto(dosya, enFazla = 800) {
   return { url: c.toDataURL('image/jpeg', 0.75), w: c.width, h: c.height };
 }
 
-const KATEGORI = { cukur_yuzeysel: 'cukur', cukur_orta: 'cukur', cukur_derin_cokme: 'cukur', su_arizasi: 'su', elektrik_arizasi: 'elektrik', kaldirim_tabela_hasari: 'kaldirim_tabela' };
-const BIRIM = { cukur: 'Fen İşleri Müdürlüğü', kaldirim_tabela: 'Fen İşleri Müdürlüğü', su: 'Su ve Kanalizasyon İdaresi', elektrik: 'Elektrik / Aydınlatma Birimi' };
-const KATEGORI_ADI = { cukur: 'Yol çukuru', su: 'Su arızası', elektrik: 'Elektrik / aydınlatma arızası', kaldirim_tabela: 'Kaldırım / tabela hasarı' };
-const TALIMAT = { cukur_yuzeysel: 'Soğuk Asfalt Yaması', cukur_orta: 'Sıcak Asfalt Kesme ve Silindir Sıkıştırma', cukur_derin_cokme: 'Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt' };
-const SIDDET = { cukur_yuzeysel: 15, cukur_orta: 25, cukur_derin_cokme: 38, su_arizasi: 34, elektrik_arizasi: 40, kaldirim_tabela_hasari: 18 };
+const KATEGORI = { cukur_yuzeysel: 'cukur', cukur_orta: 'cukur', cukur_derin_cokme: 'cukur', su_arizasi: 'su', elektrik_arizasi: 'elektrik', kaldirim_tabela_hasari: 'kaldirim_tabela', tikali_mazgal: 'mazgal' };
+const BIRIM = { cukur: 'Fen İşleri Müdürlüğü', kaldirim_tabela: 'Fen İşleri Müdürlüğü', su: 'Su ve Kanalizasyon İdaresi', mazgal: 'Su ve Kanalizasyon İdaresi', elektrik: 'Elektrik / Aydınlatma Birimi' };
+const KATEGORI_ADI = { cukur: 'Yol çukuru', su: 'Su arızası', mazgal: 'Tıkalı mazgal', elektrik: 'Elektrik / aydınlatma arızası', kaldirim_tabela: 'Kaldırım / tabela hasarı' };
+const TALIMAT = { cukur_yuzeysel: 'Soğuk Asfalt Yaması', cukur_orta: 'Sıcak Asfalt Kesme ve Silindir Sıkıştırma', cukur_derin_cokme: 'Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt', tikali_mazgal: 'Mazgal Izgarası ve Bağlantı Hattı Temizliği (vidanjör / kanal açma)' };
+const SIDDET = { cukur_yuzeysel: 15, cukur_orta: 25, cukur_derin_cokme: 38, su_arizasi: 34, elektrik_arizasi: 40, kaldirim_tabela_hasari: 18, tikali_mazgal: 22 };
 const RISK = { 'kıvılcım': 6, 'açık kablo': 6, 'kablo sark': 5, 'su fışkır': 5, 'patla': 4, 'araç battı': 5, 'kaza': 5, 'düştü': 4, 'okul': 3, 'hastane': 3, 'çocuk': 3, 'yaşlı': 3, 'gece': 2, 'acil': 2 };
 
 function tahminSinif(metin) {
   const t = metin.toLocaleLowerCase('tr');
   if (/kıvılcım|kablo|elektrik|direk|lamba|trafo/.test(t)) return 'elektrik_arizasi';
-  if (/(^|\s)su(\s|$)|boru|patla|kanal|mazgal|fışkır|sızı/.test(t)) return 'su_arizasi';
+  if (/(^|\s)su(\s|$)|boru|patla|kanal|fışkır|sızı/.test(t)) return 'su_arizasi';
   if (/kaldırım|tabela/.test(t)) return 'kaldirim_tabela_hasari';
   if (/derin|çök|battı/.test(t)) return 'cukur_derin_cokme';
   if (/küçük|hafif/.test(t)) return 'cukur_yuzeysel';
@@ -509,9 +511,10 @@ const SMS_ANAHTAR = 'fihri_mock_sms_kuyrugu_v1';
 const jsonOku = (a, v) => { try { return JSON.parse(localStorage.getItem(a)) ?? v; } catch { return v; } };
 const jsonYaz = (a, v) => localStorage.setItem(a, JSON.stringify(v));
 
-async function mockIhbar({ foto, aciklama, enlem, boylam, telefon }) {
+async function mockIhbar({ foto, aciklama, enlem, boylam, telefon, sorunTuru }) {
   await new Promise((r) => setTimeout(r, 900)); // model çalışıyormuş gibi
-  const sinif = tahminSinif(aciklama);
+  const vatandasSecimi = sorunTuru === 'tikali_mazgal'; // YOLO yok: sınıf seçimden, fotoğraf kanıt
+  const sinif = vatandasSecimi ? 'tikali_mazgal' : tahminSinif(aciklama);
   const kategori = KATEGORI[sinif];
   const { url, w, h } = await kucukFoto(foto);
   const t = aciklama.toLocaleLowerCase('tr');
@@ -525,8 +528,8 @@ async function mockIhbar({ foto, aciklama, enlem, boylam, telefon }) {
   if (!sinif) return mockIncelemeyeAl({ ihbarNo, simdi, enlem, boylam, aciklama, url, ap, risk, sahteKontrol, neden: 'tespit_yok', telefon });
 
   const ihbar = {
-    id: Date.now() % 1e6, foto_yolu: url, aciklama, sinif, guven: 0.78,
-    bbox: [w * 0.3, h * 0.45, w * 0.7, h * 0.8].map(Math.round), alan_orani: 0.14,
+    id: Date.now() % 1e6, foto_yolu: url, aciklama, sinif, guven: vatandasSecimi ? null : 0.78,
+    bbox: vatandasSecimi ? null : [w * 0.3, h * 0.45, w * 0.7, h * 0.8].map(Math.round), alan_orani: vatandasSecimi ? null : 0.14,
     tadilat_talimati: TALIMAT[sinif] || null, hasar_siddeti_puani: SIDDET[sinif], aciliyet_puani: ap,
     risk_ifadeleri: risk, celiski: false, enlem, boylam, olusturma_zamani: simdi, sahte_kontrol: sahteKontrol,
     ...(telefon && { telefon, bildirim_izni: true }),
@@ -648,7 +651,8 @@ async function mockKumeyiCoz(id, not) {
 
 // backend/app/main.py > SINIF_ADI, _tarih_yaz, bildirim.maskele ile aynı
 const SINIF_AD_KUCUK = { cukur_yuzeysel: 'yol çukuru', cukur_orta: 'yol çukuru', cukur_derin_cokme: 'yol çökmesi',
-  su_arizasi: 'su arızası', elektrik_arizasi: 'elektrik arızası', kaldirim_tabela_hasari: 'kaldırım / tabela hasarı' };
+  su_arizasi: 'su arızası', elektrik_arizasi: 'elektrik arızası', kaldirim_tabela_hasari: 'kaldırım / tabela hasarı',
+  tikali_mazgal: 'tıkalı mazgal' };
 const tarihKisa = (iso) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
 const tarihUzun = tarihKisa;
 
@@ -677,11 +681,12 @@ function mockIklim(senaryo) {
   const ucGun = sGunler.slice(0, 3);
   const uyari = ucGun.some((g) => g.seviye !== 'dusuk');
   const enKotu = [...sGunler].sort((a, b) => b.oran - a.oran)[0];
-  const noktalar = uyari ? mockOku().filter((k) => k.durum === 'acik' && (k.kategori === 'su' || k.kok_neden_uyarilari?.length))
-    .sort((a, b) => (b.kategori === 'su') - (a.kategori === 'su') || b.oncelik_skoru - a.oncelik_skoru)
+  // gis/iklim_katmani.py ile aynı: yalnız açık "tıkalı mazgal" kümeleri (su arızası ayrı bir iştir)
+  const noktalar = uyari ? mockOku().filter((k) => k.durum === 'acik' && k.sinif === 'tikali_mazgal')
+    .sort((a, b) => b.oncelik_skoru - a.oncelik_skoru || b.bildirim_sayisi - a.bildirim_sayisi)
     .map((k) => ({ kume_id: k.id, sinif: k.sinif, birim: k.birim, enlem: k.enlem, boylam: k.boylam,
       bildirim_sayisi: k.bildirim_sayisi, oncelik_skoru: k.oncelik_skoru, oncelik_seviyesi: k.oncelik_seviyesi,
-      neden: k.sinif === 'su_arizasi' ? 'Açık su arızası / tıkalı mazgal' : 'Yakında açık su arızası (kök neden)' })) : [];
+      neden: 'Tıkalı mazgal (vatandaş ihbarı)' })) : [];
   return {
     bozulma: { bugun: bGunler[0], gunler: bGunler, esik: bEsik,
       nedenler: { donma_cozulme_gunu_14: 5, islak_donma_cozulme_gunu_30: 7, donlu_gun_30: 0, yagis_mm_30: 110.1, kar_cm_30: 2.6, ort_sicaklik_7: 1.0 },

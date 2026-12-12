@@ -112,6 +112,7 @@ export default function VatandasApp() {
   const [sonuc, setSonuc] = useState(null);
   const [telefon, setTelefon] = useState('');
   const [izin, setIzin] = useState(false);
+  const [mazgal, setMazgal] = useState(false); // tıkalı mazgal: sınıf vatandaşın seçimi, fotoğraf kanıt
 
   useEffect(() => () => onizleme && URL.revokeObjectURL(onizleme), [onizleme]);
 
@@ -144,7 +145,8 @@ export default function VatandasApp() {
     setHata('');
     setGonderiliyor(true);
     try {
-      setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1], telefon: tel }));
+      setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1], telefon: tel,
+        sorunTuru: mazgal ? 'tikali_mazgal' : 'otomatik' }));
     } catch (err) {
       setHata(`Gönderilemedi, lütfen tekrar deneyin. (${err.message})`);
     } finally {
@@ -154,7 +156,7 @@ export default function VatandasApp() {
 
   function yeniIhbar() {
     setSonuc(null); setFoto(null); setOnizleme(null); setAciklama(''); setKonum(null);
-    setTelefon(''); setIzin(false);
+    setTelefon(''); setIzin(false); setMazgal(false);
   }
 
   async function duzeltilmisCevap(cevap) {
@@ -192,6 +194,11 @@ export default function VatandasApp() {
             onChange={(e) => setAciklama(e.target.value)}
             rows={3}
           />
+          <label className="v-onay v-mazgal">
+            <input type="checkbox" checked={mazgal} onChange={(e) => setMazgal(e.target.checked)} />
+            <span>🌧 <b>Tıkalı mazgal</b> bildiriyorum (yağmur suyu ızgarası). Fotoğraf kanıt olarak eklenir;
+              ihbar Su ve Kanalizasyon İdaresi'ne gider.</span>
+          </label>
 
           <label className="v-adim">3 · Konum</label>
           <button type="button" className="v-ikincil" onClick={konumumuKullan}>📍 Konumumu kullan</button>

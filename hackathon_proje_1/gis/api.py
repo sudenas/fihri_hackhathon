@@ -26,7 +26,7 @@ else:  # gis/ içinden çalıştırılınca (uvicorn api:app)
     from yogun_bolgeler import yogun_bolgeler
 
 Sinif = Literal["cukur_yuzeysel", "cukur_orta", "cukur_derin_cokme",
-                "su_arizasi", "elektrik_arizasi", "kaldirim_tabela_hasari"]
+                "su_arizasi", "elektrik_arizasi", "kaldirim_tabela_hasari", "tikali_mazgal"]
 Birim = Literal["Fen İşleri Müdürlüğü", "Su ve Kanalizasyon İdaresi", "Elektrik / Aydınlatma Birimi"]
 
 
