@@ -112,7 +112,7 @@ jobs:
       - name: Testler
         run: |
           for t in test_tekillestirme test_kritik_yakinlik test_kok_neden test_oncelik \
-                   test_yogun_bolgeler test_demo_ve_sorgular test_cozum test_api; do
+                   test_yogun_bolgeler test_demo_ve_sorgular test_cozum test_karbon test_iklim_katmani test_api; do
             echo "::group::$t"
             python "$t.py"
             echo "::endgroup::"

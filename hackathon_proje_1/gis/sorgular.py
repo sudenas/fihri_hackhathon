@@ -9,8 +9,10 @@ Dönen değerler doğrudan JSON'a çevrilebilir (zamanlar ISO 8601 metin).
 import json
 
 if __package__:  # paket olarak yüklenince eksik bağımlılık gerçek adıyla görünsün (#6)
+    from . import karbon
     from .veritabani import baglan
 else:  # gis/ içinden çalıştırılınca
+    import karbon
     from veritabani import baglan
 
 _KUME_ALANLARI = """
@@ -64,7 +66,7 @@ def kumeleri_listele(birim=None, durum="acik"):
 
 
 def kume_detay(kume_id):
-    """Küme + ihbarları + en yakın kritik nokta. Küme yoksa None."""
+    """Küme + ihbarları + en yakın kritik nokta + karbon (çukurlarda). Küme yoksa None."""
     with baglan() as conn, conn.cursor() as cur:
         cur.execute(f"SELECT {_KUME_ALANLARI} FROM kumeler WHERE id = %s", (kume_id,))
         satir = cur.fetchone()
@@ -101,6 +103,10 @@ def kume_detay(kume_id):
         en_yakin = cur.fetchone()
         kume["en_yakin_kritik_nokta"] = _sozluk(cur, en_yakin) if en_yakin else None
     conn.close()
+    # Karbon (iklim görevi C): kümedeki en büyük derinlik ölçümü (Kişi 1 derinlik modeli) ya da varsayılan alan
+    olcumler = [i["derinlik"]["malzeme_kg"] for i in kume["ihbarlar"]
+                if isinstance(i.get("derinlik"), dict) and isinstance(i["derinlik"].get("malzeme_kg"), (int, float))]
+    kume["karbon"] = karbon.kume_karbonu(kume["sinif"], max(olcumler) if olcumler else None)
     return kume
 
 
