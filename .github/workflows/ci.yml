@@ -33,13 +33,19 @@ jobs:
         run: pip install ruff pytest pyyaml numpy pillow
 
       - name: Ruff (söz dizimi hataları, tanımsız isimler, kullanılmayan import)
-        run: ruff check --select E9,F --output-format=github scripts tests
+        run: ruff check --select E9,F --output-format=github scripts tests backend nlp gis
 
       - name: Derleme kontrolü
-        run: python -m compileall -q scripts tests
+        run: python -m compileall -q scripts tests backend nlp gis
 
       - name: Testler
         run: pytest -q tests
+
+      - name: NLP testi (kural modu, model gerekmez)
+        working-directory: hackathon_proje_1/nlp
+        env:
+          ACILIYET_BERT: "0"
+        run: python test_aciliyet.py
 
       - name: CLI duman testi
         run: |
@@ -54,3 +60,80 @@ jobs:
             git diff --stat -- notebooks/
             exit 1
           fi
+
+  gis:
+    name: GIS testleri (PostGIS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hackathon_proje_1/gis
+    env:
+      PYTHONIOENCODING: utf-8
+      PGHOST: localhost
+      PGUSER: kentgozu
+      PGPASSWORD: kentgozu
+      PGDATABASE: kentgozu
+    services:
+      postgis:
+        image: postgis/postgis:16-3.4   # gis/docker-compose.yml ile aynı
+        env:
+          POSTGRES_USER: kentgozu
+          POSTGRES_PASSWORD: kentgozu
+          POSTGRES_DB: kentgozu
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kentgozu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: hackathon_proje_1/gis/requirements.txt
+
+      - name: Bağımlılıklar
+        run: pip install -r requirements.txt
+
+      # Service container init/ klasörünü göremez; tablolar burada kurulur (02_ ve sonrası veritabani.py'de)
+      - name: Tablolar
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f init/00_postgis.sql
+          psql -v ON_ERROR_STOP=1 -q -f init/01_tablolar.sql
+
+      - name: Kritik noktalar (depodaki OSM GeoJSON'dan, internet gerekmez)
+        run: python osm_kritik_noktalar.py yukle
+
+      # Testler kendi satırlarını siler; test_demo_ve_sorgular demo verisini yükler, test_api onu kullanır
+      - name: Testler
+        run: |
+          for t in test_tekillestirme test_kritik_yakinlik test_kok_neden test_oncelik \
+                   test_yogun_bolgeler test_demo_ve_sorgular test_api; do
+            echo "::group::$t"
+            python "$t.py"
+            echo "::endgroup::"
+          done
+
+  frontend:
+    name: Frontend lint ve derleme
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: hackathon_proje_1/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hackathon_proje_1/frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

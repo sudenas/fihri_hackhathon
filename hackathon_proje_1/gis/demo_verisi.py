@@ -36,6 +36,27 @@ SINIF_BILGISI = {
 }
 ANINDA_BILDIRIM = {"elektrik_arizasi", "cukur_derin_cokme"}  # cukur_karar.py ile aynı
 
+# Demo çukurlarının derinliği: backend/app/derinlik.py çıktısıyla aynı biçim ve sabitler
+# (fotoğraf yok; z-skoru ve alan oranı sınıfa göre temsili değer).
+_DERINLIK_ORNEK = {  # sınıf -> (z_skoru, seviye, alan_orani)
+    "cukur_yuzeysel": (1.0, "yuzeysel", 0.006),
+    "cukur_orta": (2.6, "orta", 0.025),
+    "cukur_derin_cokme": (4.8, "derin", 0.07),
+}
+_DERINLIK_CM = {"yuzeysel": 3, "orta": 6, "derin": 12}
+
+
+def demo_derinlik(sinif):
+    if sinif not in _DERINLIK_ORNEK:
+        return None
+    z, seviye, oran = _DERINLIK_ORNEK[sinif]
+    alan_m2 = oran * 3.0 * 2.25
+    cm = _DERINLIK_CM[seviye]
+    return {"goreli": round(min(1.0, z / 6), 3), "z_skoru": z, "seviye": seviye, "tahmini_derinlik_cm": cm,
+            "alan_m2": round(alan_m2, 2), "malzeme_kg": int(round(alan_m2 * cm / 100 * 2300 * 1.15)),
+            "not": "Demo verisi: temsili derinlik."}
+
+
 
 def _ozellikler():
     return json.loads(GEOJSON.read_text(encoding="utf-8"))["features"]
@@ -141,6 +162,7 @@ def yukle():
             "hasar_siddeti_puani": hasar,
             "aciliyet_puani": aciliyet,
             "aninda_bildirim": sinif in ANINDA_BILDIRIM,
+            "derinlik": demo_derinlik(sinif),
         }))
     return sonuclar
 

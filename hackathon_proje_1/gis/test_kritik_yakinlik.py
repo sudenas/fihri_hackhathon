@@ -52,3 +52,4 @@ with baglan() as conn, conn.cursor() as cur:
 conn.close()
 
 print("\nTÜM TESTLER GEÇTİ" if hata == 0 else f"\n{hata} TEST BAŞARISIZ")
+raise SystemExit(1 if hata else 0)  # CI başarısızlığı görsün
