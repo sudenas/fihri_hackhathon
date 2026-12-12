@@ -5,14 +5,17 @@ import { SEVIYE_RENK, sinifAdi } from '../sabitler';
 // Fotoğraf + tespit kutuları. bbox piksel cinsinden [x1,y1,x2,y2]; görüntünün gerçek boyutuna göre yüzdeye çevrilir.
 function FotoKutulu({ url, tespitler }) {
   const [boyut, setBoyut] = useState(null);
+  const [bozuk, setBozuk] = useState(false);
   const adres = fotoAdresi(url);
   if (!adres) return <div className="foto-yok">Fotoğraf yok</div>;
+  if (bozuk) return <div className="foto-yok">Fotoğraf yüklenemedi<br /><small>{adres}</small></div>;
   return (
     <div className="foto-kap">
       <img
         src={adres}
         alt="İhbar fotoğrafı"
         onLoad={(e) => setBoyut([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
+        onError={() => setBozuk(true)}
       />
       {boyut && tespitler.map((t, i) => {
         const [x1, y1, x2, y2] = t.bbox || t.bbox_xyxy || [];
@@ -78,7 +81,7 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
       )}
       {kume.kok_neden_uyarilari?.map((u, i) => <div key={i} className="uyari mavi">🔧 {u}</div>)}
 
-      <FotoKutulu url={kume.foto_url} tespitler={tespitler} />
+      <FotoKutulu key={kume.foto_url || 'yok'} url={kume.foto_url} tespitler={tespitler} />
 
       <div className="bolum">
         <Satir etiket="Bildiren vatandaş">{kume.bildirim_sayisi} kişi{kume.yeni_mi === false && ' (mevcut kümeye eklendi)'}</Satir>

@@ -35,6 +35,16 @@ Telefondan denemek için: `npm run dev -- --host`, telefonda `http://<bilgisayar
 **Demo:** Telefonda (ya da ikinci sekmede) `/vatandas`, projektörde panel. Vatandaş ihbarı gönderir, birkaç saniye içinde panelde uyarı belirir.
 Sahte modda veri tarayıcının localStorage'ında tutulur; iki sekme aynı tarayıcıda olmalı. Paneldeki **SAHTE VERİ ↺** düğmesi veriyi başa döndürür.
 
+## Birleştirme kontrolü
+Backend ayağa kalkınca, panele bağlamadan önce:
+```
+npm run kontrol                                   # http://localhost:8000
+npm run kontrol -- http://localhost:8000 foto.jpg # POST /ihbar da denenir (demo verisine 1 ihbar ekler)
+```
+CORS, eksik alan, konumsuz küme, farklı yazılmış birim adı, açılmayan fotoğraf ve POST alan adlarını denetler. `✗` panelin bozulacağı, `!` kartta bir şeyin boş kalacağı anlamına gelir.
+
+Panel küçük farklara karşı korumalıdır (`src/api.js > kumeDuzelt`): string sayılar, `lat/lon` adları, farklı yazılmış birim adı, eksik `oncelik_seviyesi`, `bbox_xyxy`. Konumsuz küme listede kalır ama haritada gösterilmez. Her düzeltme tarayıcı konsoluna `[sözleşme]` diye yazılır.
+
 ## Backend'den beklenen JSON
 Tüm çağrılar `src/api.js` içinde. Örnek veri: `src/mock/kumeler.json`.
 

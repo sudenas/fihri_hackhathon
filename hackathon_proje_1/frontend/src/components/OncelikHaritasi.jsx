@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap } from 'react-leaflet';
 import { SEVIYE_RENK, sinifAdi } from '../sabitler';
+import { konumluMu } from '../api';
 
 // Veri değişince haritayı tüm noktaları gösterecek şekilde ortalar (ilçe değişirse kendiliğinden kayar).
 function SinirlaraSigdir({ kumeler, anahtar }) {
@@ -24,7 +25,8 @@ function SeciliyeUc({ secili }) {
 
 const yaricap = (n) => 7 + 4 * Math.sqrt(n);
 
-export default function OncelikHaritasi({ kumeler, seciliId, onSec, sekme }) {
+export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme }) {
+  const kumeler = useMemo(() => hepsi.filter(konumluMu), [hepsi]);
   const secili = kumeler.find((k) => k.kume_id === seciliId);
   return (
     <div className="harita-kap">

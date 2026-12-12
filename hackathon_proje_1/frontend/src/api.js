@@ -21,19 +21,89 @@ export function fotoAdresi(url) {
 
 const siraliOncelik = (liste) => [...liste].sort((a, b) => b.oncelik_skoru - a.oncelik_skoru);
 
+/* ---------------- Gelen veriyi düzeltme ----------------
+   Diğer modüllerden gelen JSON'daki küçük farklar (alan adı, birim yazımı, string sayı)
+   paneli çökertmesin diye her backend yanıtı buradan geçer. Düzeltilen her fark konsola yazılır. */
+const KANONIK_BIRIM = [
+  [/fen/i, 'Fen İşleri Müdürlüğü'],
+  [/su|ski|kanal/i, 'Su ve Kanalizasyon İdaresi'],
+  [/elektrik|aydınlatma|aydinlatma/i, 'Elektrik / Aydınlatma Birimi'],
+];
+export function birimDuzelt(b) {
+  if (!b) return b;
+  const eslesen = KANONIK_BIRIM.find(([re]) => re.test(b));
+  return eslesen ? eslesen[1] : b;
+}
+const seviyeHesapla = (s) => (s >= 75 ? 'P1' : s >= 50 ? 'P2' : 'P3');
+const uyarilan = new Set();
+function uyar(mesaj) {
+  if (uyarilan.has(mesaj)) return;
+  uyarilan.add(mesaj);
+  console.warn(`[sözleşme] ${mesaj}`);
+}
+
+export function kumeDuzelt(k) {
+  if (!k || typeof k !== 'object') return null;
+  const tespitler = k.tespitler || k.analiz?.tespitler || (k.tespit ? [k.tespit] : []);
+  const enlem = Number(k.enlem ?? k.lat ?? k.merkez?.enlem ?? k.merkez?.lat);
+  const boylam = Number(k.boylam ?? k.lon ?? k.lng ?? k.merkez?.boylam ?? k.merkez?.lon);
+  if (k.enlem == null) uyar('kümede "enlem"/"boylam" yok; başka adlardan okunmaya çalışıldı');
+  const skor = Number(k.oncelik_skoru ?? 0);
+  const birim = birimDuzelt(k.birim || tespitler[0]?.birim);
+  if (k.birim && birim !== k.birim) uyar(`birim adı "${k.birim}" → "${birim}" olarak düzeltildi`);
+  return {
+    ...k,
+    kume_id: k.kume_id ?? k.id,
+    enlem, boylam, birim,
+    sinif: k.sinif || tespitler[0]?.sinif,
+    tespitler,
+    oncelik_skoru: skor,
+    oncelik_seviyesi: ['P1', 'P2', 'P3'].includes(k.oncelik_seviyesi) ? k.oncelik_seviyesi : seviyeHesapla(skor),
+    bildirim_sayisi: Number(k.bildirim_sayisi ?? 1),
+    bildirim_gonder: Boolean(k.bildirim_gonder),
+    kok_neden_uyarilari: k.kok_neden_uyarilari || [],
+  };
+}
+
+function listeDuzelt(veri) {
+  const liste = Array.isArray(veri) ? veri : veri?.kumeler || veri?.items || [];
+  if (!Array.isArray(veri)) uyar('GET /kumeler dizi döndürmedi; "kumeler" alanından okundu');
+  return liste.map(kumeDuzelt).filter((k) => {
+    if (!k || k.kume_id == null) { uyar(`kume_id'si olmayan kayıt atlandı: ${JSON.stringify(k)?.slice(0, 120)}`); return false; }
+    if (!konumluMu(k)) uyar(`küme #${k.kume_id} konumsuz: listede kalır, haritada gösterilmez`);
+    return true;
+  });
+}
+
+export const konumluMu = (k) => Number.isFinite(k.enlem) && Number.isFinite(k.boylam);
+
+// POST /ihbar yanıtı: { ihbar_id, analiz, aciliyet, kume } bekleniyor; düz gelirse de okunur.
+function ihbarDuzelt(y) {
+  const kume = y.kume || y;
+  if (!y.kume) uyar('POST /ihbar yanıtında "kume" alanı yok; üst düzey alanlardan okundu');
+  const tespitler = y.analiz?.tespitler || y.tespitler || [];
+  return {
+    ...y,
+    ihbar_id: y.ihbar_id ?? y.id ?? kume.kume_id,
+    analiz: { tespitler },
+    aciliyet: y.aciliyet || {},
+    kume: { ...kume, birim: birimDuzelt(kume.birim || tespitler[0]?.birim) },
+  };
+}
+
 /* ---------------- Belediye paneli ---------------- */
 
 /** GET /kumeler?birim= : birimin kümeleri, öncelik sırasıyla. birim boşsa hepsi. */
 export async function getKumeler(birim = '') {
   if (MOCK) return siraliOncelik(mockOku().filter((k) => !birim || k.birim === birim));
   const q = birim ? `?birim=${encodeURIComponent(birim)}` : '';
-  return siraliOncelik(await istek(`/kumeler${q}`));
+  return siraliOncelik(listeDuzelt(await istek(`/kumeler${q}`)));
 }
 
 /** GET /kume/{id} : iş emri kartı. */
 export async function getKume(id) {
   if (MOCK) return mockOku().find((k) => k.kume_id === id);
-  return istek(`/kume/${id}`);
+  return kumeDuzelt(await istek(`/kume/${id}`));
 }
 
 /* ---------------- Vatandaş uygulaması ---------------- */
@@ -46,7 +116,7 @@ export async function postIhbar({ foto, aciklama, enlem, boylam }) {
   fd.append('aciklama', aciklama);
   fd.append('enlem', String(enlem));
   fd.append('boylam', String(boylam));
-  return istek('/ihbar', { method: 'POST', body: fd });
+  return ihbarDuzelt(await istek('/ihbar', { method: 'POST', body: fd }));
 }
 
 /* ---------------- Sahte (mock) backend ----------------

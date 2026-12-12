@@ -1,4 +1,5 @@
 import { SEVIYE_RENK, sinifAdi } from '../sabitler';
+import { konumluMu } from '../api';
 
 export default function IsListesi({ kumeler, seciliId, onSec, yukleniyor, hata }) {
   if (hata) return <div className="liste-bos hata-metin">Veri alınamadı: {hata}</div>;
@@ -25,6 +26,7 @@ export default function IsListesi({ kumeler, seciliId, onSec, yukleniyor, hata }
               #{k.kume_id} · {k.bildirim_sayisi} bildirim
               {k.kok_neden_uyarilari?.length > 0 && ' · ⚠ kök neden'}
               {k.aciliyet?.celiski && ' · ⚠ çelişki'}
+              {!konumluMu(k) && ' · 📍 konum yok'}
             </div>
           </div>
           <span className="skor">{k.oncelik_skoru}</span>
