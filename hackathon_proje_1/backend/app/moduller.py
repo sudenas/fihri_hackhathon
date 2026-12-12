@@ -37,6 +37,11 @@ try:
         log.warning("gis/cozum.py yüklenemedi, düzeltildi akışı SAHTE: %s", e2)
         ZatenKapali, kumeyi_coz, yakin_cozulen = sahte.ZatenKapali, sahte.kumeyi_coz, sahte.yakin_cozulen
         sms_gonderildi, eski_telefonlari_sil = sahte.sms_gonderildi, sahte.eski_telefonlari_sil
+    try:  # kamera incelemesi (gis/kamera.py)
+        from gis.kamera import ayni_kaynak_yakinda_var  # type: ignore
+    except ImportError as e3:
+        log.warning("gis/kamera.py yüklenemedi, kamera tekrar kontrolü SAHTE: %s", e3)
+        ayni_kaynak_yakinda_var = sahte.ayni_kaynak_yakinda_var
 except ImportError as e:
     log.warning("gis/ yüklenemedi, SAHTE kümeleme kullanılıyor: %s", e)
     kaydet_ve_kumele = sahte.kaydet_ve_kumele
@@ -44,6 +49,7 @@ except ImportError as e:
     yogun_bolgeler, kritik_noktalar = sahte.yogun_bolgeler, sahte.kritik_noktalar
     ZatenKapali, kumeyi_coz, yakin_cozulen = sahte.ZatenKapali, sahte.kumeyi_coz, sahte.yakin_cozulen
     sms_gonderildi, eski_telefonlari_sil = sahte.sms_gonderildi, sahte.eski_telefonlari_sil
+    ayni_kaynak_yakinda_var = sahte.ayni_kaynak_yakinda_var
     baglan = None
     GIS_KAYNAK = "sahte"
 
@@ -98,12 +104,13 @@ def gecisleri_uygula():
 def sahteye_gec(neden):
     """Veritabanı yoksa demo durmasın: kümeleme sahte modüle geçer."""
     global kaydet_ve_kumele, _kumeleri_listele, _kume_getir, yogun_bolgeler, kritik_noktalar, baglan, GIS_KAYNAK
-    global ZatenKapali, kumeyi_coz, yakin_cozulen, sms_gonderildi, eski_telefonlari_sil
+    global ZatenKapali, kumeyi_coz, yakin_cozulen, sms_gonderildi, eski_telefonlari_sil, ayni_kaynak_yakinda_var
     kaydet_ve_kumele = sahte.kaydet_ve_kumele
     _kumeleri_listele, _kume_getir = sahte.kumeleri_listele, sahte.kume_getir
     yogun_bolgeler, kritik_noktalar = sahte.yogun_bolgeler, sahte.kritik_noktalar
     ZatenKapali, kumeyi_coz, yakin_cozulen = sahte.ZatenKapali, sahte.kumeyi_coz, sahte.yakin_cozulen
     sms_gonderildi, eski_telefonlari_sil = sahte.sms_gonderildi, sahte.eski_telefonlari_sil
+    ayni_kaynak_yakinda_var = sahte.ayni_kaynak_yakinda_var
     baglan = None
     GIS_KAYNAK = f"sahte ({neden})"
     log.warning("Kümeleme SAHTE modüle geçti: %s", neden)
@@ -163,8 +170,13 @@ def _celiski_sayilari(kume_idleri=None):
     return sonuc
 
 
-def kumeleri_listele(birim=None, durum="acik"):
+def kumeleri_listele(birim=None, durum="acik", kaynak=None):
+    """kaynak: None (hepsi) | "kamera" (kamera incelemesiyle bulunan) | "vatandas" (yalnızca vatandaş)."""
     ks = _kumeleri_listele(birim, durum)
+    if kaynak == "kamera":
+        ks = [k for k in ks if k.get("kamera_ihbar_sayisi")]
+    elif kaynak == "vatandas":
+        ks = [k for k in ks if k.get("bildirim_sayisi", 0) > (k.get("kamera_ihbar_sayisi") or 0)]
     fotolar, celiskiler = _temsilci_fotolar(), _celiski_sayilari()
     return [_zenginlestir(k, fotolar, celiskiler) for k in ks]
 

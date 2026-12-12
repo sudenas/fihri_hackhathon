@@ -152,6 +152,7 @@ def saglik():
             "aciliyet_kaynak": moduller.ACILIYET_KAYNAK, "gis_kaynak": moduller.GIS_KAYNAK,
             "veritabani": moduller.veritabani_var(),
             "sahte_ihbar_kontrolu": moduller.sahte_ihbar_kontrol is not None,
+            "kamera_ucu": bool(ayarlar.KAMERA_ANAHTARI),
             "inceleme_bekleyen": sum(1 for k in _analizler.values() if k["kume"] is None and k.get("inceleme_nedeni"))}
 
 
@@ -310,12 +311,101 @@ def ihbar_onay(ihbar_id: str, o: Onay):
     return _iletildi_yaniti(ihbar_id, {"ana_kategori": ihbar["ana_kategori"], "birim": ihbar["birim"]})
 
 
+# ---------------- kamera incelemesi (kamyon / saha kameraları) ----------------
+_kamera_basligi = APIKeyHeader(name="X-Kamera-Anahtari", auto_error=False)
+KAYNAK_ADI = {"kamyon": "kamera_kamyon", "saha": "kamera_saha"}
+
+
+def kamera_yetkisi(anahtar: str | None = Security(_kamera_basligi)):
+    if not ayarlar.KAMERA_ANAHTARI:
+        raise HTTPException(503, "Kamera ucu kapalı: KAMERA_ANAHTARI ayarlanmamış.")
+    if not anahtar or not secrets.compare_digest(anahtar, ayarlar.KAMERA_ANAHTARI):
+        raise HTTPException(401, "Kamera anahtarı eksik ya da yanlış.")
+
+
+@app.post("/kamera/kare", tags=["kamera"], dependencies=[Depends(kamera_yetkisi)])
+def kamera_karesi(foto: UploadFile = File(...),
+                  enlem: float = Form(..., ge=-90, le=90),
+                  boylam: float = Form(..., ge=-180, le=180),
+                  kaynak: Literal["kamyon", "saha"] = Form(...),
+                  kaynak_id: str = Form(..., min_length=1, max_length=100, description="Ör. 'Kamyon 12'"),
+                  cekim_zamani: datetime | None = Form(None, description="Karenin çekildiği an (ISO 8601)")):
+    """Haftalık kamera taramasından tek kare (scripts/kamera_tarama.py gönderir).
+
+    Yalnızca belediye içi: vatandaş ekranında hiç görünmez, panelde "kamera incelemesiyle bulundu" olur.
+    durum: eklendi | tespit_yok | zaten_kayitli | duzeltmeden_once.
+    Tespit olmayan kareler saklanmaz (KVKK: kimse bakmadan insan/plaka görüntüsü biriktirilmez).
+    """
+    uzanti = IZINLI_TURLER.get(foto.content_type or "")
+    if uzanti is None:
+        raise HTTPException(415, "Kare JPEG, PNG ya da WEBP olmalı.")
+    veri = foto.file.read(MAKS_BOYUT + 1)
+    if len(veri) > MAKS_BOYUT:
+        raise HTTPException(413, "Kare 15 MB'tan büyük olamaz.")
+    cekim = (cekim_zamani or datetime.now(timezone.utc))
+    if cekim.tzinfo is None:
+        cekim = cekim.replace(tzinfo=TR)
+
+    ihbar_id = "k" + uuid.uuid4().hex[:11]
+    yol = ayarlar.YUKLEME_KLASORU / f"{ihbar_id}{uzanti}"
+    yol.write_bytes(veri)
+    try:
+        g = goruntu.analiz_goruntu(yol)
+    except Exception:
+        yol.unlink(missing_ok=True)
+        log.exception("Kamera karesi işlenemedi")
+        raise HTTPException(422, "Kare işlenemedi.")
+    ana = g["ana_tespit"]
+    if ana is None or ana["guven"] < ayarlar.KAMERA_GUVEN:
+        yol.unlink(missing_ok=True)
+        return {"durum": "tespit_yok"}
+
+    onceki_kume_id = None
+    try:
+        cozulen = moduller.yakin_cozulen(ana["sinif"], enlem, boylam)
+    except Exception:
+        log.exception("Yakında çözülen küme sorgusu başarısız")
+        cozulen = None
+    if cozulen:
+        if cekim < datetime.fromisoformat(cozulen["cozulme_zamani"]):
+            yol.unlink(missing_ok=True)  # düzeltmeden önce çekilmiş kare: eski görüntü
+            return {"durum": "duzeltmeden_once", "cozulen_kume_id": cozulen["kume_id"]}
+        onceki_kume_id = cozulen["kume_id"]  # düzeltmeden sonra kamera yine görüyor: yeniden bozulma
+    elif moduller.ayni_kaynak_yakinda_var(kaynak_id, ana["sinif"], enlem, boylam):
+        yol.unlink(missing_ok=True)  # aynı kamera bu arızayı bu hafta zaten bildirdi
+        return {"durum": "zaten_kayitli"}
+
+    zaman = datetime.now(timezone.utc).isoformat()
+    ihbar = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
+             "aciklama": f"Kamera incelemesi: {kaynak_id}", "foto_url": f"/panel/foto/{yol.name}",
+             "sinif": ana["sinif"], "ana_kategori": ana["ana_kategori"], "birim": ana["birim"],
+             "guven": ana["guven"], "bbox": ana["bbox"], "alan_orani": ana["alan_orani"],
+             "goruntu_boyutu": g["boyut"], "hasar_siddeti_puani": ana["hasar_siddeti_puani"],
+             "aninda_bildirim": ana["aninda_bildirim"], "tadilat_talimati": ana.get("tadilat_talimati"),
+             "derinlik": ana.get("derinlik"), "aciliyet_puani": 0, "risk_ifadeleri": [], "celiski": False,
+             "kaynak": KAYNAK_ADI[kaynak], "kaynak_id": kaynak_id, "cekim_zamani": cekim.isoformat(),
+             "onceki_kume_id": onceki_kume_id}
+    kume, neden = _kaydet(ihbar)
+    _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
+                            "aciklama": ihbar["aciklama"], "foto_url": ihbar["foto_url"], "goruntu": g,
+                            "aciliyet": {"aciliyet_puani": 0, "risk_ifadeleri": [], "celiski": False},
+                            "sahte_kontrol": None, "kume": kume, "inceleme_nedeni": neden,
+                            "kaynak": ihbar["kaynak"], "kaynak_id": kaynak_id, "cekim_zamani": ihbar["cekim_zamani"]}
+    if kume is None:
+        return {"durum": "inceleme", "ihbar_id": ihbar_id}
+    return {"durum": "eklendi", "ihbar_id": ihbar_id, "kume_id": kume["kume_id"], "yeni_mi": kume.get("yeni_mi"),
+            "sinif": ana["sinif"], "guven": round(ana["guven"], 3), "yeniden_bozulma": onceki_kume_id is not None}
+
+
 # ---------------- belediye paneli ----------------
 @app.get("/panel/kumeler", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
 def kumeler(birim: str | None = Query(None, description="Örn. 'Fen İşleri Müdürlüğü'. Boşsa tüm birimler."),
-            durum: Literal["acik", "kapali"] | None = Query("acik")):
-    """Olay kümeleri, öncelik skoruna göre sıralı. Her kümede skor_bilesenleri ve foto_url bulunur."""
-    return moduller.kumeleri_listele(birim, durum)
+            durum: Literal["acik", "kapali"] | None = Query("acik"),
+            kaynak: Literal["kamera", "vatandas"] | None = Query(
+                None, description="kamera: kamera incelemesiyle bulunanlar; vatandas: vatandaş bildirimi olanlar")):
+    """Olay kümeleri, öncelik skoruna göre sıralı. Her kümede skor_bilesenleri, foto_url,
+    kamera_ihbar_sayisi ve kaynaklar bulunur."""
+    return moduller.kumeleri_listele(birim, durum, kaynak)
 
 
 @app.get("/panel/kume/{kume_id}", tags=["panel"], dependencies=[Depends(panel_yetkisi)])

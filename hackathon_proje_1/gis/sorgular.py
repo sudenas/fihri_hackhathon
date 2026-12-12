@@ -20,7 +20,10 @@ _KUME_ALANLARI = """
     olusturma_zamani, guncelleme_zamani, cozulme_zamani, cozum_notu, onceki_kume_id,
     (SELECT o.cozulme_zamani FROM kumeler o WHERE o.id = kumeler.onceki_kume_id) AS onceki_cozulme_zamani,
     (SELECT count(*) FROM ihbarlar i WHERE i.kume_id = kumeler.id AND i.telefon IS NOT NULL
-        AND i.bildirim_izni AND i.bildirim_gonderildi IS NULL)::int AS telefon_sayisi
+        AND i.bildirim_izni AND i.bildirim_gonderildi IS NULL)::int AS telefon_sayisi,
+    (SELECT count(*) FROM ihbarlar i WHERE i.kume_id = kumeler.id AND i.kaynak <> 'vatandas')::int
+        AS kamera_ihbar_sayisi,
+    ARRAY(SELECT DISTINCT i.kaynak FROM ihbarlar i WHERE i.kume_id = kumeler.id ORDER BY 1) AS kaynaklar
 """  # telefon numarasının kendisi hiçbir panel çıktısına girmez (KVKK), yalnızca sayısı
 
 
@@ -75,6 +78,7 @@ def kume_detay(kume_id):
                    hasar_siddeti_puani, aciliyet_puani, risk_ifadeleri, celiski,
                    celiski_aciklama, derinlik, sahte_kontrol,
                    (telefon IS NOT NULL AND bildirim_izni) AS telefon_var, bildirim_gonderildi,
+                   kaynak, kaynak_id, cekim_zamani,
                    ST_Y(konum::geometry) AS enlem, ST_X(konum::geometry) AS boylam, olusturma_zamani
             FROM ihbarlar WHERE kume_id = %s ORDER BY olusturma_zamani, id
             """,

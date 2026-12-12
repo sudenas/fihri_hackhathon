@@ -102,6 +102,8 @@ def _ozet(k):
     d = {a: v for a, v in k.items() if a != "ihbarlar"}
     d["telefon_sayisi"] = sum(1 for i in k["ihbarlar"]
                               if i.get("telefon") and i.get("bildirim_izni") and not i.get("bildirim_gonderildi"))
+    d["kamera_ihbar_sayisi"] = sum(1 for i in k["ihbarlar"] if i.get("kaynak", "vatandas") != "vatandas")
+    d["kaynaklar"] = sorted({i.get("kaynak", "vatandas") for i in k["ihbarlar"]})
     onceki = _kumeler.get(k.get("onceki_kume_id"))
     d["onceki_cozulme_zamani"] = onceki.get("cozulme_zamani") if onceki else None
     n = sum(1 for i in k["ihbarlar"] if i.get("celiski"))
@@ -176,6 +178,16 @@ def yakin_cozulen(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
         k = max(aday, key=lambda k: k["cozulme_zamani"])
         return {"kume_id": k["kume_id"], "cozulme_zamani": k["cozulme_zamani"], "sinif": k["sinif"],
                 "mesafe_m": round(_mesafe(k["enlem"], k["boylam"], enlem, boylam))}
+
+
+def ayni_kaynak_yakinda_var(kaynak_id, sinif, enlem, boylam, gun=7, yaricap_m=YARICAP_M):
+    kat = _ANA_KATEGORI.get(sinif)
+    sinir = (datetime.now(timezone.utc) - timedelta(days=gun)).isoformat()
+    with _kilit:
+        return any(k["durum"] == "acik" and _ANA_KATEGORI.get(k["sinif"]) == kat
+                   and _mesafe(k["enlem"], k["boylam"], enlem, boylam) <= yaricap_m
+                   and any(i.get("kaynak_id") == kaynak_id and (i.get("zaman") or "") >= sinir for i in k["ihbarlar"])
+                   for k in _kumeler.values())
 
 
 def yogun_bolgeler(birim=None):

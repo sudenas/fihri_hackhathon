@@ -51,6 +51,9 @@ class IhbarGirdi(BaseModel):
     telefon: Optional[str] = Field(None, max_length=20, description="+905XXXXXXXXX; yalnızca bildirim_izni ile saklanır")
     bildirim_izni: bool = Field(False, description="Düzeltilince SMS için izin")
     onceki_kume_id: Optional[int] = Field(None, description="Yeniden bozulma: daha önce düzeltilmiş küme")
+    kaynak: Literal["vatandas", "kamera_kamyon", "kamera_saha"] = "vatandas"
+    kaynak_id: Optional[str] = Field(None, max_length=100, description="Kamera adı, ör. 'Kamyon 12'")
+    cekim_zamani: Optional[str] = Field(None, description="Kamera karesinin çekildiği an (ISO 8601)")
 
     model_config = {"json_schema_extra": {"example": {
         "sinif": "cukur_derin_cokme", "enlem": 41.2089, "boylam": 32.6190,

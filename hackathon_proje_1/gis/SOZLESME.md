@@ -160,3 +160,10 @@ Demo ilçesi Karabük merkez. Bu alanın dışındaki ihbarlar da çalışır, y
 - Yeni ihbar alanları: `telefon` (yalnızca `bildirim_izni` true ise saklanır), `bildirim_izni`, `onceki_kume_id` (yeni kümeye yazılır).
 - Liste/detay çıktısına eklenenler: `cozulme_zamani`, `cozum_notu`, `onceki_kume_id`, `onceki_cozulme_zamani`, `telefon_sayisi`; ihbar satırlarında `telefon_var`, `bildirim_gonderildi`. **Numaranın kendisi hiçbir panel çıktısında yok.**
 - `kumeleri_listele(durum='kapali')` `cozulme_zamani DESC` sıralı.
+
+
+## Kamera incelemesi (gis/kamera.py, init/05_kaynak.sql)
+
+- Yeni ihbar alanları: `kaynak` (`vatandas` | `kamera_kamyon` | `kamera_saha`, varsayılan `vatandas`), `kaynak_id` (ör. "Kamyon 12"), `cekim_zamani`.
+- `ayni_kaynak_yakinda_var(kaynak_id, sinif, enlem, boylam, gun=7)`: aynı kamera aynı açık kümeye son 7 günde zaten ihbar düşürdüyse True; backend o kareyi eklemez (skor tek kamyonla şişmesin).
+- Liste/detay çıktısına: `kamera_ihbar_sayisi`, `kaynaklar` (kümedeki kaynak türleri); ihbar satırlarında `kaynak`, `kaynak_id`, `cekim_zamani`.
