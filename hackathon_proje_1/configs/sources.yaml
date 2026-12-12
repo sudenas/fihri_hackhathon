@@ -1,0 +1,83 @@
+# Veri kaynakları ve sınıf eşleme kuralları
+# ------------------------------------------------------------------
+# Hedef sınıflar (configs/classes.txt):
+#   0 cukur_yuzeysel | 1 cukur_orta | 2 cukur_derin_cokme
+#   3 su_arizasi     | 4 elektrik_arizasi | 5 kaldirim_tabela_hasari
+#
+# Kaynaktaki her sınıf adı şu sırayla eşlenir:
+#   1) negatif kelime içeriyorsa  -> atılır (ör. "undamaged", "normal")
+#   2) keyword_map'teki ilk eşleşen kelime -> o hedef ("pothole" = 0/1/2 alt sınıf kuralı)
+#   3) hiçbiri tutmazsa kaynağın `default` değeri (null = at)
+# Eşleşmeyen kutular silinir; o görüntüde hiç kutu kalmazsa görüntü
+# "arka plan" (negatif örnek) olarak sınırlı sayıda tutulur.
+
+negatives: [undamaged, not-damaged, not_damaged, "not damaged", notdamaged, no-pothole,
+            "no pothole", normal, good, closed, fake, foreign, healthy, intact, clean_drain, cleandrain]
+
+keyword_map:            # sıra önemli: üstteki önce kontrol edilir
+  - {kw: [pothole, pot-hole, "pot hole", d40], to: pothole}
+  - {kw: [sign, signal, sidewalk, curb, kerb, footpath, bollard, guardrail, barrier], to: 5}
+  - {kw: [wire, cable, pole, electric, transformer, insulator, spark, lightpole, streetlight, "street light"], to: 4}
+  - {kw: [leak, burst, overflow, flood, water, drain, sewer, sewage, manhole, pipe, clog, blocked, unclean], to: 3}
+
+# Çukur alt sınıfı kuralı (02_birlestir_yolo.py):
+#   r = kutu_alani / goruntu_alani ; kontrast = (cevre_parlaklik - ic_parlaklik) / cevre_parlaklik
+#   r < r_orta -> yuzeysel(0) ; r < r_derin -> orta(1) ; aksi -> derin_cokme(2)
+#   kontrast > dark_bump ise (su dolu / koyu çökme dokusu) bir üst seviyeye çıkar
+pothole_rule: {r_orta: 0.010, r_derin: 0.045, dark_bump: 0.30}
+
+balance: {min_per_class: 1000, max_per_class: 2500, background_ratio: 0.08, val_ratio: 0.15, seed: 42}
+
+# ------------------------------------------------------------------
+# Hugging Face (anahtar gerekmez)
+huggingface:
+  - repo: ashmeera/rdd2022-yolo           # RDD2022, YOLO formatında (CC BY-SA 4.0)
+    kind: rdd                             # sadece D40 (çukur) içeren görüntüler + az sayıda çatlak-arka plan
+    subsets: [Japan, Norway, Czech, China_MotorBike, India]
+    max_images_per_subset: 2000
+    default: null
+  - repo: Ryukijano/Pothole-detection-Yolov8   # Roboflow kaynaklı, sınıf '0' = pothole
+    kind: yolo_full
+    default: pothole
+  - repo: tuklu/potholes_garbage
+    kind: yolo_full
+    default: pothole
+  - repo: ToXiN0/Powerlines-detection     # dron görüntüsü; sadece arızalı izolatörler
+    kind: yolo_filtered
+    keep_names: [bad_insulator, damaged_insulator]
+    max_images_per_subset: 600
+    default: null
+    # sağlam bileşenler (festoon/polymer insulator, safety_sign...) açıkça atılır; aksi halde
+    # anahtar kelime kuralı onları da arıza sayar
+    map: {bad_insulator: 4, damaged_insulator: 4, festoon_insulators: null, polymer_insulators: null,
+          vibration_damper: null, traverse: null, nest: null, safety_sign+: null}
+
+# ------------------------------------------------------------------
+# Roboflow Universe (ücretsiz hesap API anahtarı gerekir: ROBOFLOW_API_KEY)
+# version: null -> en son sürüm otomatik seçilir
+roboflow:
+  # --- su_arizasi ---
+  - {ws: ml-team-wqe1t,           project: water_leakage_detection, default: 3}
+  - {ws: zbxxx,                   project: pipe-leak,               default: 3, map: {gas: null}}
+  - {ws: school-yfphj,            project: water-leak,              default: 3}
+  - {ws: question-4gspe,          project: leaked-water,            default: 3}
+  - {ws: zzi-driha,               project: pipe-burst,              default: 3}
+  - {ws: ifbind-eno47,            project: fl-water-leakage,        default: 3}
+  - {ws: khz-b8wss,               project: drain-overflow-frhtd,    default: 3}
+  - {ws: object-detection-x3d7w,  project: blocked_drain,           default: 3}
+  # --- elektrik_arizasi ---
+  - {ws: poles-defect,            project: damaged_pole,            default: 4}
+  - {ws: infosys-uyzkr,           project: electric-pole-damages,   default: 4}
+  - {ws: soumya-8ps2t,            project: detection-of-damages-in-electric-poles, default: 4}
+  - {ws: test-kclay,              project: poledetection-abwvq,     default: null}
+  - {ws: telecom,                 project: poledamage,              default: 4}
+  # --- kaldirim_tabela_hasari ---
+  - {ws: matyworkspace,           project: damaged-traffic-signs,   default: 5,
+     map: {ok: null, occluded: null, dirty: null, stickers: null}}   # hasar değil
+  - {ws: sign-detection-x0fra,    project: new-damaged-sign,        default: 5}
+  - {ws: test-py7et,              project: damaged-traffic-sign,    default: 5}
+  - {ws: helmet-phtvn,            project: broken_sidewalk,         default: 5}
+  - {ws: damagedsidewalks,        project: damaged-sidewalks,       default: 5}
+  # --- karışık (sınıf adına göre eşlenir) ---
+  - {ws: dennas-workspace,        project: damaged-road-assets,     default: null}
+  - {ws: sih25-8wj8v,             project: urbanproblems-cfwk2,     default: null}

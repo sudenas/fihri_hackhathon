@@ -1,0 +1,17 @@
+# Python sanal ortamı (yüzlerce MB)
+.venv/
+__pycache__/
+*.pyc
+
+# Veri setleri: Colab'da veri_indir.py + birlestir_yolo.py ile yeniden üretilir
+data/raw/
+data/processed/
+
+# Model ağırlıkları ve eğitim çıktıları (Drive'da duruyor)
+models/*.pt
+*.pt
+runs/
+
+# Gizli bilgiler
+.env
+kaggle.json

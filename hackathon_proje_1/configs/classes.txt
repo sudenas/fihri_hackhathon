@@ -1,0 +1,6 @@
+cukur_yuzeysel
+cukur_orta
+cukur_derin_cokme
+su_arizasi
+elektrik_arizasi
+kaldirim_tabela_hasari
