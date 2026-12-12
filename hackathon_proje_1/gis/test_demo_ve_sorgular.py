@@ -48,3 +48,4 @@ except TypeError as e:
     kontrol("Çıktılar JSON'a çevrilebiliyor", False, e)
 
 print("\nTÜM TESTLER GEÇTİ" if hata == 0 else f"\n{hata} TEST BAŞARISIZ")
+raise SystemExit(1 if hata else 0)  # CI başarısızlığı görsün
