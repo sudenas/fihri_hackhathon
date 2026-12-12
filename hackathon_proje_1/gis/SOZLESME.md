@@ -15,7 +15,7 @@ GPS ─────────────────────────�
 
 | Alan | Tip / aralık | Zorunlu | Kim üretir | Skora etkisi |
 |---|---|---|---|---|
-| `sinif` | aşağıdaki 6 sınıftan biri | **evet** | Kişi 1 (YOLO) | birimi ve kategoriyi belirler |
+| `sinif` | aşağıdaki 7 sınıftan biri | **evet** | Kişi 1 (YOLO); `tikali_mazgal` vatandaşın seçimi | birimi ve kategoriyi belirler |
 | `enlem`, `boylam` | ondalık derece (WGS84) | **evet** | uygulama (GPS / EXIF) | yakınlık puanı, kümeleme |
 | `hasar_siddeti_puani` | tam sayı **0–40** | hayır (0) | Kişi 1 | **evet**, skorun 40 puanı |
 | `aciliyet_puani` | tam sayı **0–15** | hayır (0) | Kişi 2 (BERTurk) | **evet**, skorun 15 puanı |
@@ -32,7 +32,12 @@ GPS ─────────────────────────�
 | `foto_yolu` | kayıtlı fotoğrafın yolu | hayır | uygulama | hayır, panelde gösterilir |
 
 **Sınıflar** (yazımı birebir bu olmalı):
-`cukur_yuzeysel`, `cukur_orta`, `cukur_derin_cokme`, `su_arizasi`, `elektrik_arizasi`, `kaldirim_tabela_hasari`
+`cukur_yuzeysel`, `cukur_orta`, `cukur_derin_cokme`, `su_arizasi`, `elektrik_arizasi`, `kaldirim_tabela_hasari`, `tikali_mazgal`
+
+**`tikali_mazgal`** YOLO'da yoktur (model yeniden eğitilmedi). Vatandaş formda "Tıkalı mazgal"ı işaretler
+(`POST /ihbar` > `sorun_turu=tikali_mazgal`); YOLO çalışmaz, fotoğraf yalnızca kanıttır (`guven`, `bbox`, `alan_orani` `null`).
+Kategori `mazgal`, birim **Su ve Kanalizasyon İdaresi**. Açık su arızasıyla (patlak boru, sızıntı) tekilleşmez, kök neden sayılmaz.
+Sel uyarısındaki "sağanaktan önce açılacak mazgallar" yalnızca bu sınıftan gelir.
 
 Örnek:
 ```json
@@ -61,6 +66,7 @@ Demo verisi de aynı değerleri kullanır:
 | su_arizasi | 34 | – |
 | elektrik_arizasi | 40 | – |
 | kaldirim_tabela_hasari | 18 | – |
+| tikali_mazgal | 22 | Mazgal Izgarası ve Bağlantı Hattı Temizliği (vidanjör / kanal açma) |
 
 ### Kişi 2 için: `aciliyet_puani`
 0–15 arası **tam sayı** olmalı. Model 0–1 arasında bir olasılık veriyorsa `round(olasilik * 15)` yeterli.
@@ -253,17 +259,16 @@ Hava: Open-Meteo, 1 saat önbellek (hata 60 sn); ağ ya da model yoksa uç **503
          "en_kotu_gun": {"...": "..."}, "uc_gun_icinde_uyari": true, "esik": {"orta": 0.98, "yuksek": 2.79},
          "aciklama": "...",
          "oncelikli_noktalar": [
-           {"kume_id": 19, "sinif": "su_arizasi", "birim": "Su ve Kanalizasyon İdaresi", "enlem": 41.2, "boylam": 32.6,
-            "bildirim_sayisi": 2, "oncelik_skoru": 59, "oncelik_seviyesi": "P2", "kok_neden_uyarilari": [],
-            "neden": "Açık su arızası / tıkalı mazgal"},
-           {"kume_id": 3, "sinif": "cukur_orta", "...": "...", "kok_neden_uyarilari": ["..."],
-            "neden": "Yakında açık su arızası (kök neden)"}]},
+           {"kume_id": 23, "sinif": "tikali_mazgal", "birim": "Su ve Kanalizasyon İdaresi", "enlem": 41.2, "boylam": 32.6,
+            "bildirim_sayisi": 2, "oncelik_skoru": 45, "oncelik_seviyesi": "P3",
+            "neden": "Tıkalı mazgal (vatandaş ihbarı)"}]},
  "senaryo": {"ad": "saganak", "aciklama": "Senaryo: yarın 45 mm sağanak (saatte en çok 15 mm). Gerçek tahmin değildir."},
  "konum": {"enlem": 41.2061, "boylam": 32.6204}, "guncelleme": "...", "hava_kaynagi": "Open-Meteo Forecast API (...)"}
 ```
 - `seviye`: `dusuk | orta | yuksek`. `oran`: 1 = normal (bozulma: normal hafta, sel: normal gün).
-- `sel.oncelikli_noktalar`: yalnızca önümüzdeki 3 günde sel riski orta/yüksekse dolu (yoksa `[]`). Açık su arızası
-  kümeleri ve 20 m içinde açık su arızası olan (kök neden uyarılı) kümeler; önce su arızaları, sonra öncelik skoru (en çok 20).
+- `sel.oncelikli_noktalar`: yalnızca önümüzdeki 3 günde sel riski orta/yüksekse dolu (yoksa `[]`). Yalnızca açık
+  **`tikali_mazgal`** kümeleri (vatandaşın seçimi); açık su arızası ayrı bir iştir, listeye girmez. Öncelik skoru, sonra
+  bildirim sayısı (en çok 20).
 
 **`karbon`** (iş emri kartı; `gis/karbon.py > kume_karbonu`):
 ```json

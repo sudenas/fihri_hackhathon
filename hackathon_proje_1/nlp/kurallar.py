@@ -73,13 +73,15 @@ YOLO_KATEGORI = {
     "su_arizasi": "su", "elektrik_arizasi": "elektrik",
     "kaldirim_tabela_hasari": "kaldirim_tabela",
 }
-YOLO_SIRA = list(YOLO_KATEGORI)  # sınıf id -> ad
+YOLO_SIRA = list(YOLO_KATEGORI)  # sınıf id -> ad (yalnız YOLO'nun 6 sınıfı)
+# Vatandaşın formda seçtiği sınıf (YOLO'da yok, id'si yok): metin "su" kategorisiyle uyumlu sayılır
+YOLO_KATEGORI["tikali_mazgal"] = "su"
 KATEGORI_AD = {"cukur": "yol çukuru/çökme", "su": "su arızası",
                "elektrik": "elektrik arızası", "kaldirim_tabela": "kaldırım/tabela hasarı"}
 
 # Açıklama boşsa fotoğraftaki arızaya göre taban aciliyet
 VARSAYILAN = {"cukur_yuzeysel": 3, "cukur_orta": 5, "cukur_derin_cokme": 8,
-              "su_arizasi": 6, "elektrik_arizasi": 8, "kaldirim_tabela_hasari": 3}
+              "su_arizasi": 6, "elektrik_arizasi": 8, "kaldirim_tabela_hasari": 3, "tikali_mazgal": 5}
 
 
 def tokenlar(metin: str):

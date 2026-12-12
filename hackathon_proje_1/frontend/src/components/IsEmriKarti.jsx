@@ -209,7 +209,9 @@ export default function IsEmriKarti({ kume, onKapat, onCoz, baslik = 'İş emri'
             {derinlikYaz(ana.derinlik)}
           </Satir>
         )}
-        <Satir etiket="Model güveni">{ana.guven != null ? `%${Math.round(ana.guven * 100)}` : '—'}</Satir>
+        {ana.sinif === 'tikali_mazgal'
+          ? <Satir etiket="Tür">Vatandaş seçimi (fotoğraf kanıt; YOLO kullanılmadı)</Satir>
+          : <Satir etiket="Model güveni">{ana.guven != null ? `%${Math.round(ana.guven * 100)}` : '—'}</Satir>}
         {kume.kritik_nokta && <Satir etiket="En yakın kritik nokta">{kume.kritik_nokta}</Satir>}
         {kume.aciliyet?.risk_ifadeleri?.length > 0 && (
           <Satir etiket="Risk ifadeleri">{kume.aciliyet.risk_ifadeleri.join(', ')}</Satir>

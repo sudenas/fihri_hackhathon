@@ -70,7 +70,7 @@ app.add_middleware(CORSMiddleware, allow_origins=ayarlar.CORS_ADRESLERI,
 
 IZINLI_TURLER = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 MAKS_BOYUT = 15 * 1024 * 1024
-KATEGORI_ADI = {"cukur": "Yol çukuru", "su_arizasi": "Su arızası",
+KATEGORI_ADI = {"cukur": "Yol çukuru", "su_arizasi": "Su arızası", "tikali_mazgal": "Tıkalı mazgal",
                 "elektrik_arizasi": "Elektrik / aydınlatma arızası",
                 "kaldirim_tabela_hasari": "Kaldırım / tabela hasarı"}
 
@@ -84,7 +84,7 @@ AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağu
          "Kasım", "Aralık"]
 SINIF_ADI = {"cukur_yuzeysel": "yol çukuru", "cukur_orta": "yol çukuru", "cukur_derin_cokme": "yol çökmesi",
              "su_arizasi": "su arızası", "elektrik_arizasi": "elektrik arızası",
-             "kaldirim_tabela_hasari": "kaldırım / tabela hasarı"}
+             "kaldirim_tabela_hasari": "kaldırım / tabela hasarı", "tikali_mazgal": "tıkalı mazgal"}
 
 
 def _tarih_yaz(iso):
@@ -198,7 +198,10 @@ def ihbar_olustur(foto: UploadFile = File(...),
                   boylam: float = Form(..., ge=-180, le=180),
                   telefon: str = Form("", max_length=20,
                                       description="İsteğe bağlı. Arıza düzeltilince SMS için (05XX XXX XX XX)."),
-                  bildirim_izni: bool = Form(False, description="Telefonun yalnızca bu bildirim için kullanılmasına izin")):
+                  bildirim_izni: bool = Form(False, description="Telefonun yalnızca bu bildirim için kullanılmasına izin"),
+                  sorun_turu: Literal["otomatik", "tikali_mazgal"] = Form(
+                      "otomatik", description="otomatik: arıza fotoğraftan (YOLO) bulunur. tikali_mazgal: vatandaş "
+                                              "seçer, fotoğraf yalnızca kanıttır (Su ve Kanalizasyon İdaresi).")):
     """Vatandaş ihbarı. Yanıt yalnızca onay bilgisidir; skor, küme, derinlik panelde görünür.
 
     durum: "iletildi" | "inceleme" | "soru" | "eski_goruntu".
@@ -242,7 +245,8 @@ def ihbar_olustur(foto: UploadFile = File(...),
         return {"ihbar_no": ihbar_id, "durum": "reddedildi", "mesaj": YZ_RED_MESAJI}
 
     try:
-        g = goruntu.analiz_goruntu(yol)
+        # Tıkalı mazgal YOLO'da yok: sınıf vatandaşın seçiminden gelir, fotoğraf kanıt olarak saklanır
+        g = goruntu.vatandas_secimi(yol, sorun_turu) if sorun_turu != "otomatik" else goruntu.analiz_goruntu(yol)
     except FileNotFoundError as e:
         log.error("%s", e)
         raise HTTPException(503, "Sistem şu an ihbar alamıyor, lütfen daha sonra deneyin.")
