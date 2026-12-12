@@ -75,6 +75,8 @@ def kume_detay(kume_id):
             (kume_id,),
         )
         kume["ihbarlar"] = [_sozluk(cur, s) for s in cur.fetchall()]
+        for ihbar in kume["ihbarlar"]:
+            ihbar["foto_url"] = ihbar["foto_yolu"]  # backend/panel bu adı kullanır
 
         cur.execute(
             """
