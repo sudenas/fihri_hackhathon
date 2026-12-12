@@ -1,11 +1,12 @@
-"""Düzeltildi akışı (Kişi 3 katmanı): kümeyi çözüldü olarak kapatma ve yakında düzeltilmiş küme arama.
+"""Düzeltildi akışı (#20, Kişi 3 katmanı).
 
-kumeyi_coz(kume_id, cozum_notu)            -> dict | None
-bildirim_gonderildi_isaretle(ihbar_idleri)  -> None
-yakinda_duzeltilmis(sinif, enlem, boylam)   -> dict | None
+kumeyi_coz(kume_id, notu=None)          -> {"kume_id", "cozulme_zamani", "sinif", "birim", "telefonlar"} | None
+sms_gonderildi(ihbar_idleri)            -> numaralar silinir (telefon = NULL), bildirim_gonderildi = now()
+yakin_cozulen(sinif, enlem, boylam)     -> {"kume_id", "cozulme_zamani", "sinif", "mesafe_m"} | None
+eski_telefonlari_sil(gun=30)            -> silinen numara sayısı
 
-Telefon numarası yalnızca kumeyi_coz'un dönüşünde (bildirim göndermek için) yer alır;
-panel sorguları (sorgular.py) telefonu hiç okumaz.
+KVKK: telefon yalnızca kumeyi_coz'un dönüşünde (SMS göndermek için) yer alır; panel sorguları
+(sorgular.py) numarayı okumaz, yalnızca telefon_sayisi / telefon_var döner.
 """
 if __package__:
     from .kumeleme import KATEGORI, TEKILLESTIRME_YARICAPI_M
@@ -14,33 +15,36 @@ else:
     from kumeleme import KATEGORI, TEKILLESTIRME_YARICAPI_M
     from veritabani import baglan
 
-YAKIN_DUZELTME_GUN = 14
+YAKIN_COZULEN_GUN = 14
+TELEFON_SAKLAMA_GUN = 30
 
 
-def kumeyi_coz(kume_id, cozum_notu=None):
-    """Kümeyi kapatır (durum='kapali', cozulme_zamani=now()).
+class ZatenKapali(Exception):
+    """Küme daha önce düzeltildi olarak işaretlenmiş."""
 
-    Dönüş: {"kume_id", "cozulme_zamani", "zaten_kapaliydi", "sinif", "birim",
-            "bildirilecekler": [{"ihbar_id", "telefon"}]}  ya da küme yoksa None.
-    bildirilecekler: telefon bırakıp izin veren ve henüz bildirim almamış ihbarlar.
+
+def kumeyi_coz(kume_id, notu=None):
+    """Kümeyi kapatır (durum='kapali', cozulme_zamani=now()). Küme yoksa None, zaten kapalıysa ZatenKapali.
+
+    telefonlar: [{"ihbar_id", "telefon"}] izin vermiş ve henüz SMS almamış vatandaşlar.
     """
     with baglan() as conn, conn.cursor() as cur:
-        cur.execute("SELECT durum, cozulme_zamani FROM kumeler WHERE id = %s FOR UPDATE", (kume_id,))
+        cur.execute("SELECT durum FROM kumeler WHERE id = %s FOR UPDATE", (kume_id,))
         satir = cur.fetchone()
         if satir is None:
             conn.close()
             return None
-        zaten = satir[0] == "kapali"
+        if satir[0] == "kapali":
+            conn.close()
+            raise ZatenKapali(kume_id)
         cur.execute(
             """
-            UPDATE kumeler SET durum = 'kapali',
-                   cozulme_zamani = COALESCE(cozulme_zamani, now()),
-                   cozum_notu = COALESCE(%s, cozum_notu),
+            UPDATE kumeler SET durum = 'kapali', cozulme_zamani = now(), cozum_notu = %s,
                    guncelleme_zamani = now()
             WHERE id = %s
             RETURNING cozulme_zamani, sinif, birim
             """,
-            (cozum_notu or None, kume_id),
+            (notu or None, kume_id),
         )
         cozulme, sinif, birim = cur.fetchone()
         cur.execute(
@@ -51,25 +55,36 @@ def kumeyi_coz(kume_id, cozum_notu=None):
             """,
             (kume_id,),
         )
-        bildirilecekler = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
+        telefonlar = [{"ihbar_id": i, "telefon": t} for i, t in cur.fetchall()]
     conn.close()
-    return {"kume_id": kume_id, "cozulme_zamani": cozulme.isoformat(), "zaten_kapaliydi": zaten,
-            "sinif": sinif, "birim": birim, "bildirilecekler": bildirilecekler}
+    return {"kume_id": kume_id, "cozulme_zamani": cozulme.isoformat(), "sinif": sinif, "birim": birim,
+            "telefonlar": telefonlar}
 
 
-def bildirim_gonderildi_isaretle(ihbar_idleri):
+def sms_gonderildi(ihbar_idleri):
+    """SMS kuyruğa alınan ihbarlarda numara silinir."""
     if not ihbar_idleri:
         return
     with baglan() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE ihbarlar SET bildirim_gonderildi = now() WHERE id = ANY(%s)", (list(ihbar_idleri),))
+        cur.execute("UPDATE ihbarlar SET telefon = NULL, bildirim_gonderildi = now() WHERE id = ANY(%s)",
+                    (list(ihbar_idleri),))
     conn.close()
 
 
-def yakinda_duzeltilmis(sinif, enlem, boylam, gun=YAKIN_DUZELTME_GUN, yaricap_m=TEKILLESTIRME_YARICAPI_M):
-    """Aynı kategoride, yaricap_m içinde, son `gun` günde düzeltilmiş en yeni kümeyi bulur.
+def eski_telefonlari_sil(gun=TELEFON_SAKLAMA_GUN):
+    """İş hiç kapanmazsa numara `gun` gün sonra silinir."""
+    with baglan() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE ihbarlar SET telefon = NULL WHERE telefon IS NOT NULL "
+                    "AND olusturma_zamani < now() - make_interval(days => %s)", (gun,))
+        n = cur.rowcount
+    conn.close()
+    return n
+
+
+def yakin_cozulen(sinif, enlem, boylam, gun=YAKIN_COZULEN_GUN, yaricap_m=TEKILLESTIRME_YARICAPI_M):
+    """Aynı kategoride, yaricap_m içinde, son `gun` günde düzeltilmiş en yeni küme.
 
     Aynı noktada zaten açık bir küme varsa None döner (yeni ihbar o kümeye eklenir).
-    Dönüş: {"kume_id", "cozulme_zamani", "sinif", "mesafe_m"} ya da None.
     """
     kategori = KATEGORI.get(sinif)
     if kategori is None:
@@ -83,7 +98,6 @@ def yakinda_duzeltilmis(sinif, enlem, boylam, gun=YAKIN_DUZELTME_GUN, yaricap_m=
             WHERE kategori = %(k)s AND durum = 'kapali' AND cozulme_zamani IS NOT NULL
               AND cozulme_zamani >= now() - make_interval(days => %(g)s)
               AND ST_DWithin(merkez, ST_SetSRID(ST_MakePoint(%(b)s, %(e)s), 4326)::geography, %(r)s)
-              -- aynı noktada zaten açık iş varsa (ör. yeniden bozulma bildirilmiş) soru sorulmaz
               AND NOT EXISTS (
                   SELECT 1 FROM kumeler a
                   WHERE a.kategori = %(k)s AND a.durum = 'acik'

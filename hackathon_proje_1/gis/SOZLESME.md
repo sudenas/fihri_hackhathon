@@ -151,10 +151,12 @@ uvicorn api:app --reload --port 8000 # belgeler: /docs, harita: /harita
 Demo ilçesi Karabük merkez. Bu alanın dışındaki ihbarlar da çalışır, yalnızca yakınlık puanları 0 olur.
 
 
-## Düzeltildi akışı (gis/cozum.py, init/04_cozum_bildirim.sql)
+## Düzeltildi akışı (#20: gis/cozum.py, init/04_cozum_telefon.sql)
 
-- `kumeyi_coz(kume_id, cozum_notu)`: kümeyi kapatır (`durum='kapali'`, `cozulme_zamani=now()`), telefon bırakıp izin veren ve henüz bildirim almamış ihbarları döndürür. Küme yoksa `None`.
-- `bildirim_gonderildi_isaretle(ihbar_idleri)`: `ihbarlar.bildirim_gonderildi` doldurulur.
-- `yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=15)`: aynı kategoride, yakında, son 14 günde düzeltilmiş en yeni küme ya da `None`.
+- `kumeyi_coz(kume_id, notu=None)`: `durum='kapali'`, `cozulme_zamani=now()`. Dönüş `{"kume_id", "cozulme_zamani", "sinif", "birim", "telefonlar": [{"ihbar_id", "telefon"}]}`; küme yoksa `None`, zaten kapalıysa `ZatenKapali`.
+- `sms_gonderildi(ihbar_idleri)`: numara silinir (`telefon = NULL`), `bildirim_gonderildi = now()`.
+- `yakin_cozulen(sinif, enlem, boylam, gun=14, yaricap_m=15)`: aynı kategoride, yarıçap içinde açık küme yoksa son 14 günde kapanmış en yeni küme; yoksa `None`.
+- `eski_telefonlari_sil(gun=30)`: iş kapanmasa da numara 30 gün sonra silinir (backend açılışta çağırır).
 - Yeni ihbar alanları: `telefon` (yalnızca `bildirim_izni` true ise saklanır), `bildirim_izni`, `onceki_kume_id` (yeni kümeye yazılır).
-- Panel sorguları telefonu **okumaz**; yalnızca `bildirim_izni` ve `bildirim_gonderildi` döner.
+- Liste/detay çıktısına eklenenler: `cozulme_zamani`, `cozum_notu`, `onceki_kume_id`, `onceki_cozulme_zamani`, `telefon_sayisi`; ihbar satırlarında `telefon_var`, `bildirim_gonderildi`. **Numaranın kendisi hiçbir panel çıktısında yok.**
+- `kumeleri_listele(durum='kapali')` `cozulme_zamani DESC` sıralı.

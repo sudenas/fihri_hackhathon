@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS ihbarlar (
     celiski_aciklama    TEXT,                   -- Kişi 2: neden inceleme gerekli
     derinlik            JSONB,                  -- Kişi 1: {"goreli","z_skoru","seviye","tahmini_derinlik_cm","alan_m2","malzeme_kg"}
     sahte_kontrol       JSONB,
-    telefon             TEXT,                   -- isteğe bağlı; yalnızca bildirim_izni ile saklanır, panelde gösterilmez
+    telefon             TEXT,                   -- +905XXXXXXXXX; yalnızca bildirim_izni ile, SMS sonrası NULL; panelde gösterilmez
     bildirim_izni       BOOLEAN NOT NULL DEFAULT FALSE,
     bildirim_gonderildi TIMESTAMPTZ,                  -- Kişi 2: {"konum_dogrulama","exif_mesafe_m","foto_tarihi","eski_foto","tekrar_foto","foto_hash"}
     konum               GEOGRAPHY(Point, 4326) NOT NULL,

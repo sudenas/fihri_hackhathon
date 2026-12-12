@@ -100,6 +100,10 @@ def kaydet_ve_kumele(ihbar):
 
 def _ozet(k):
     d = {a: v for a, v in k.items() if a != "ihbarlar"}
+    d["telefon_sayisi"] = sum(1 for i in k["ihbarlar"]
+                              if i.get("telefon") and i.get("bildirim_izni") and not i.get("bildirim_gonderildi"))
+    onceki = _kumeler.get(k.get("onceki_kume_id"))
+    d["onceki_cozulme_zamani"] = onceki.get("cozulme_zamani") if onceki else None
     n = sum(1 for i in k["ihbarlar"] if i.get("celiski"))
     d["celiskili_ihbar_sayisi"], d["inceleme_gerekli"] = n, n > 0
     return d
@@ -108,7 +112,11 @@ def _ozet(k):
 def kumeleri_listele(birim=None, durum="acik"):
     with _kilit:
         ks = [k for k in _kumeler.values() if birim in (None, "", k["birim"]) and durum in (None, k["durum"])]
-        return [_ozet(k) for k in sorted(ks, key=lambda k: -k["oncelik_skoru"])]
+        if durum == "kapali":
+            ks = sorted(ks, key=lambda k: k.get("cozulme_zamani") or "", reverse=True)
+        else:
+            ks = sorted(ks, key=lambda k: -k["oncelik_skoru"])
+        return [_ozet(k) for k in ks]
 
 
 def kume_getir(kume_id):
@@ -116,35 +124,44 @@ def kume_getir(kume_id):
         k = _kumeler.get(kume_id)
         if k is None:
             return None
-        # telefon panele hiç gitmez
-        return {**_ozet(k), "ihbarlar": [{a: v for a, v in i.items() if a != "telefon"} for i in k["ihbarlar"]]}
+        # telefon panele hiç gitmez (KVKK): yalnızca telefon_var
+        return {**_ozet(k), "ihbarlar": [{**{a: v for a, v in i.items() if a != "telefon"},
+                                          "telefon_var": bool(i.get("telefon") and i.get("bildirim_izni"))}
+                                         for i in k["ihbarlar"]]}
 
 
-def kumeyi_coz(kume_id, cozum_notu=None):
+class ZatenKapali(Exception):
+    """Küme daha önce düzeltildi olarak işaretlenmiş."""
+
+
+def kumeyi_coz(kume_id, notu=None):
     with _kilit:
         k = _kumeler.get(kume_id)
         if k is None:
             return None
-        zaten = k["durum"] == "kapali"
-        k["durum"] = "kapali"
-        k["cozulme_zamani"] = k.get("cozulme_zamani") or datetime.now(timezone.utc).isoformat()
-        k["cozum_notu"] = cozum_notu or k.get("cozum_notu")
-        bil = [{"ihbar_id": i.get("ihbar_id"), "telefon": i["telefon"]} for i in k["ihbarlar"]
+        if k["durum"] == "kapali":
+            raise ZatenKapali(kume_id)
+        k.update(durum="kapali", cozulme_zamani=datetime.now(timezone.utc).isoformat(), cozum_notu=notu or None)
+        tel = [{"ihbar_id": i.get("ihbar_id"), "telefon": i["telefon"]} for i in k["ihbarlar"]
                if i.get("bildirim_izni") and i.get("telefon") and not i.get("bildirim_gonderildi")]
-        return {"kume_id": kume_id, "cozulme_zamani": k["cozulme_zamani"], "zaten_kapaliydi": zaten,
-                "sinif": k["sinif"], "birim": k["birim"], "bildirilecekler": bil}
+        return {"kume_id": kume_id, "cozulme_zamani": k["cozulme_zamani"], "sinif": k["sinif"],
+                "birim": k["birim"], "telefonlar": tel}
 
 
-def bildirim_gonderildi_isaretle(ihbar_idleri):
+def sms_gonderildi(ihbar_idleri):
     simdi = datetime.now(timezone.utc).isoformat()
     with _kilit:
         for k in _kumeler.values():
             for i in k["ihbarlar"]:
                 if i.get("ihbar_id") in ihbar_idleri:
-                    i["bildirim_gonderildi"] = simdi
+                    i.update(telefon=None, bildirim_gonderildi=simdi)
 
 
-def yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
+def eski_telefonlari_sil(gun=30):
+    return 0  # sahte kayıtlar bellekte; sunucu kapanınca zaten silinir
+
+
+def yakin_cozulen(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
     kat = _ANA_KATEGORI.get(sinif)
     sinir = datetime.now(timezone.utc) - timedelta(days=gun)
     with _kilit:
