@@ -27,6 +27,7 @@ function SeciliyeUc({ secili }) {
 
 const yaricap = (n) => 7 + 4 * Math.sqrt(n);
 
+const DAMLA = L.divIcon({ className: 'damla-simge', html: '💧', iconSize: [22, 22], iconAnchor: [11, 26] });
 const KRITIK_SIMGE = { hastane: '🏥', okul: '🏫', itfaiye: '🚒' };
 const KRITIK_AD = { hastane: 'Hastane', okul: 'Okul', itfaiye: 'İtfaiye' };
 const simgeOnbellek = {};
@@ -39,7 +40,7 @@ const halkalar = (g) => (g?.type === 'Polygon' ? g.coordinates : g?.type === 'Mu
   .map((h) => h.map(([b, e]) => [e, b]));
 
 export default function OncelikHaritasi({
-  kumeler: hepsi, seciliId, onSec, sekme, bolgeler, kritikNoktalar, inceleme, seciliIhbarId, onIhbarSec,
+  kumeler: hepsi, seciliId, onSec, sekme, bolgeler, kritikNoktalar, inceleme, seciliIhbarId, onIhbarSec, selNoktalari = [], children,
 }) {
   const kumeler = useMemo(() => hepsi.filter(konumluMu), [hepsi]);
   const incelemeModu = Array.isArray(inceleme);
@@ -86,6 +87,16 @@ export default function OncelikHaritasi({
                   </Polygon>
                 );
               })}
+            </LayerGroup>
+          </LayersControl.Overlay>
+          <LayersControl.Overlay checked name="Sağanaktan önce açılacak mazgallar">
+            <LayerGroup>
+              {selNoktalari.filter((n) => Number.isFinite(n.enlem)).map((n) => (
+                <Marker key={`sel-${n.kume_id}`} position={[n.enlem, n.boylam]} icon={DAMLA} zIndexOffset={500}
+                  eventHandlers={{ click: () => onSec(n.kume_id) }}>
+                  <Tooltip direction="top" offset={[0, -10]}><b>💧 Sağanaktan önce</b><br />#{n.kume_id} · {n.neden}</Tooltip>
+                </Marker>
+              ))}
             </LayerGroup>
           </LayersControl.Overlay>
           <LayersControl.Overlay checked name="Hastane / okul / itfaiye">
@@ -150,6 +161,7 @@ export default function OncelikHaritasi({
           );
         })}
       </MapContainer>
+      {children}
       <div className="lejant">
         {Object.entries(SEVIYE).map(([p, s]) => (
           <span key={p} title={`${s.aciklama} (puan ${s.aralik})`}><i style={{ background: SEVIYE_RENK[p] }} />{s.ad}</span>

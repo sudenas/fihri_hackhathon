@@ -216,7 +216,9 @@ export async function getKume(id) {
     const k = mockOku().find((x) => x.kume_id === id);
     if (!k) return null;
     const telefon_sayisi = k.ihbarlar.filter((i) => i.telefon).length;
-    return kumeDuzelt({ ...k, telefon_sayisi, ihbarlar: k.ihbarlar.map(({ telefon: _t, ...i }) => ({ ...i, telefon_var: Boolean(_t) })) });
+    const olcum = Math.max(0, ...k.ihbarlar.map((i) => sayi(i.derinlik?.malzeme_kg, 0))) || null;
+    return kumeDuzelt({ ...k, telefon_sayisi, karbon: karbonHesapla(k.sinif, olcum),
+      ihbarlar: k.ihbarlar.map(({ telefon: _t, ...i }) => ({ ...i, telefon_var: Boolean(_t) })) });
   }
   return kumeDuzelt(await (await istek(`/panel/kume/${id}`, {}, true)).json());
 }
@@ -253,6 +255,49 @@ export function sahteRozetleri(sk) {
   return r;
 }
 export const supheliMi = (sk) => Boolean(sk && (sk.konum_dogrulama === 'uyumsuz' || sk.tekrar_foto || sk.eski_foto));
+
+/* ---------------- İklim katmanı ----------------
+   GET /panel/iklim[?senaryo=saganak] (Kişi 3, gis/iklim_katmani.py; modeller Kişi 1, iklim/risk.py)
+   -> {bozulma: {bugun, gunler[16], nedenler, esik}, sel: {gunler, en_kotu_gun, uc_gun_icinde_uyari,
+       oncelikli_noktalar}, senaryo, konum, guncelleme, hava_kaynagi}
+   Uç henüz yoksa {yok: true} döner (kart gizlenir); 503 ise "İklim verisi alınamadı" hatası. */
+export async function getIklim(senaryo = null) {
+  if (MOCK) return mockIklim(senaryo);
+  try {
+    return await (await istek(`/panel/iklim${senaryo ? `?senaryo=${senaryo}` : ''}`, {}, true)).json();
+  } catch (e) {
+    if (e.rotaYok) return { yok: true };
+    throw e;
+  }
+}
+
+/** GET /panel/analiz?gun=7 (gis/analiz.py; iklim bölümü Kişi 3 Görev D, yoksa gösterilmez). */
+export async function getAnaliz(gun = 7) {
+  if (MOCK) return mockAnaliz(gun);
+  return (await istek(`/panel/analiz?gun=${gun}`, {}, true)).json();
+}
+
+/* Karbon: gis/karbon.py > kume_karbonu ile aynı formül (sahte mod ve backend vermezse yedek).
+   Katsayılar: sıcak asfalt yüzey tabakası 60 kg CO2e/t + serme 2,5 (Heidelberg Materials, Road to Net Zero:
+   Asphalt); soğuk yama = sıcak x 0,6 (VARSAYIM, yayımlanmış EPD yok). Yoğunluk 2300 kg/m3, fire %15. */
+const SICAK_KG_CO2E_TON = 60.0 + 2.5;
+const SOGUK_KG_CO2E_TON = SICAK_KG_CO2E_TON * 0.6;
+const ASFALT_YOGUNLUK = 2300, ASFALT_FIRE = 1.15;
+const KARBON_DERINLIK_CM = { cukur_yuzeysel: 3, cukur_orta: 6, cukur_derin_cokme: 12 };
+const KARBON_YONTEM = { cukur_yuzeysel: 'soguk', cukur_orta: 'sicak', cukur_derin_cokme: 'sicak' };
+const malzemeKg = (sinif, alan) => alan * (KARBON_DERINLIK_CM[sinif] / 100) * ASFALT_YOGUNLUK * ASFALT_FIRE;
+export function karbonHesapla(sinif, olcumKg = null) {
+  if (!KARBON_DERINLIK_CM[sinif]) return null;
+  const kg = olcumKg || malzemeKg(sinif, 0.5);
+  const alan = kg / ((KARBON_DERINLIK_CM[sinif] / 100) * ASFALT_YOGUNLUK * ASFALT_FIRE);
+  const co2 = (kg / 1000) * (KARBON_YONTEM[sinif] === 'soguk' ? SOGUK_KG_CO2E_TON : SICAK_KG_CO2E_TON);
+  const derin = (malzemeKg('cukur_derin_cokme', alan) / 1000) * SICAK_KG_CO2E_TON;
+  const y1 = (x) => Math.round(x * 10) / 10;
+  return { malzeme_kg: Math.round(kg), yontem: KARBON_YONTEM[sinif], co2e_kg: y1(co2), beklerse_co2e_kg: y1(derin),
+    erken_onarim_kazanci_kg: y1(Math.max(derin - co2, 0)),
+    olcum: olcumKg ? 'derinlik modeli' : 'varsayılan alan (0,5 m²)',
+    not: 'Yaklaşık; katsayılar kaynaklı, soğuk asfalt katsayısı varsayım.' };
+}
 
 /** Harita katmanları: yoğun arıza bölgeleri (gis/yogun_bolgeler.py, DBSCAN) ve kritik noktalar (OSM). GeoJSON. */
 const BOS_GEOJSON = { type: 'FeatureCollection', features: [] };
@@ -608,3 +653,89 @@ const tarihKisa = (iso) => new Date(iso).toLocaleDateString('tr-TR', { day: 'num
 const tarihUzun = tarihKisa;
 
 export const telefonMaskele = (t) => (t && t.length >= 13 ? `0${t.slice(3, 6)} *** ** ${t.slice(-2)}` : '***');
+
+/* ---------------- Sahte iklim ve haftalık analiz ----------------
+   GET /panel/iklim ve GET /panel/analiz şekliyle. Rakamlar SAHTE (gerçek tahmin değil); hava_kaynagi bunu söyler. */
+const gunEkle = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const seviyeEsik = (oran, esik) => (oran >= esik.yuksek ? 'yuksek' : oran >= esik.orta ? 'orta' : 'dusuk');
+const salinim = (i, t) => Math.sin(i * 0.9 + t) * 0.5 + 0.5; // sabit tohumlu, her açılışta aynı
+
+function mockIklim(senaryo) {
+  const bEsik = { orta: 0.78, yuksek: 1.27 }, sEsik = { orta: 0.98, yuksek: 2.79 };
+  const bGunler = Array.from({ length: 16 }, (_, i) => {
+    const oran = +(0.7 + salinim(i, 1.3) * 0.25 + (i > 8 ? 0.06 : 0)).toFixed(2);
+    return { tarih: gunEkle(i), oran, seviye: seviyeEsik(oran, bEsik) };
+  });
+  const sGunler = Array.from({ length: 16 }, (_, i) => {
+    // Normal günler hafif yağışlı (sel riski düşük); senaryo yarına 45 mm sağanak yazar (iklim/risk.py ile aynı fikir).
+    let yagis = +(salinim(i, 0.4) * 4.5).toFixed(1);
+    let saatlik = +(yagis / 6).toFixed(1);
+    if (senaryo === 'saganak' && i === 1) { yagis = 45; saatlik = 12.5; }
+    const oran = +(0.45 + yagis * 0.05 + saatlik * 0.08).toFixed(2);
+    return { tarih: gunEkle(i), yagis_mm: yagis, saatlik_max_mm: saatlik, oran, seviye: seviyeEsik(oran, sEsik) };
+  });
+  const ucGun = sGunler.slice(0, 3);
+  const uyari = ucGun.some((g) => g.seviye !== 'dusuk');
+  const enKotu = [...sGunler].sort((a, b) => b.oran - a.oran)[0];
+  const noktalar = uyari ? mockOku().filter((k) => k.durum === 'acik' && (k.kategori === 'su' || k.kok_neden_uyarilari?.length))
+    .sort((a, b) => (b.kategori === 'su') - (a.kategori === 'su') || b.oncelik_skoru - a.oncelik_skoru)
+    .map((k) => ({ kume_id: k.id, sinif: k.sinif, birim: k.birim, enlem: k.enlem, boylam: k.boylam,
+      bildirim_sayisi: k.bildirim_sayisi, oncelik_skoru: k.oncelik_skoru, oncelik_seviyesi: k.oncelik_seviyesi,
+      neden: k.sinif === 'su_arizasi' ? 'Açık su arızası / tıkalı mazgal' : 'Yakında açık su arızası (kök neden)' })) : [];
+  return {
+    bozulma: { bugun: bGunler[0], gunler: bGunler, esik: bEsik,
+      nedenler: { donma_cozulme_gunu_14: 5, islak_donma_cozulme_gunu_30: 7, donlu_gun_30: 0, yagis_mm_30: 110.1, kar_cm_30: 2.6, ort_sicaklik_7: 1.0 },
+      aciklama: 'Önümüzdeki 7 günde yollarda normalin kaç katı çukur çıkacağı.' },
+    sel: { gunler: sGunler, en_kotu_gun: enKotu, uc_gun_icinde_uyari: uyari, esik: sEsik, oncelikli_noktalar: noktalar,
+      aciklama: 'Bugün ve yarın sokaklarda normalin kaç katı su birikeceği.' },
+    senaryo: senaryo || null, konum: { enlem: 41.2061, boylam: 32.6204 }, guncelleme: new Date().toISOString(),
+    hava_kaynagi: 'SAHTE VERİ (Open-Meteo şeklinde, gerçek tahmin değil)',
+  };
+}
+
+function mockAnaliz(gun) {
+  const ks = mockOku();
+  const sinir = Date.now() - gun * 864e5;
+  const donemde = (t) => t && Date.parse(t) >= sinir;
+  const ihbarlar = ks.flatMap((k) => k.ihbarlar.map((i) => ({ ...i, kategori: k.kategori })));
+  const inc = mockIncelemeOku();
+  const acik = ks.filter((k) => k.durum === 'acik');
+  const cozulen = ks.filter((k) => k.durum === 'kapali' && donemde(k.cozulme_zamani));
+  const oncelik = { P1: 0, P2: 0, P3: 0 }; acik.forEach((k) => { oncelik[k.oncelik_seviyesi] += 1; });
+  const birimAdlari = ['Fen İşleri Müdürlüğü', 'Su ve Kanalizasyon İdaresi', 'Elektrik / Aydınlatma Birimi'];
+  const gunluk = Array.from({ length: gun }, (_, i) => {
+    const tarih = gunEkle(i - gun + 1);
+    return { tarih, gelen: ihbarlar.filter((x) => String(x.olusturma_zamani).slice(0, 10) === tarih).length,
+      cozulen: ks.filter((k) => String(k.cozulme_zamani || '').slice(0, 10) === tarih).length, yapay_zeka: 0 };
+  });
+  const iklim = mockIklim(null);
+  const yagisli = gunluk.map((g, i) => ({ ...g, yagis: +(salinim(i, 2.1) * 6).toFixed(1),
+    su: ihbarlar.filter((x) => x.kategori === 'su' && String(x.olusturma_zamani).slice(0, 10) === g.tarih).length }));
+  const yg = yagisli.filter((g) => g.yagis >= 1), kg = yagisli.filter((g) => g.yagis < 1);
+  const ort = (l) => (l.length ? +(l.reduce((s, g) => s + g.su, 0) / l.length).toFixed(1) : 0);
+  const karbon = (k) => karbonHesapla(k.sinif, Math.max(0, ...k.ihbarlar.map((i) => sayi(i.derinlik?.malzeme_kg, 0))) || null);
+  return {
+    donem: { gun, baslangic: gunEkle(-gun + 1), bitis: gunEkle(0) },
+    ozet: { gelen_ihbar: ihbarlar.filter((i) => donemde(i.olusturma_zamani)).length + inc.length,
+      vatandas_ihbari: ihbarlar.length, kamera_tespiti: 0, ise_donusen_ihbar: ihbarlar.length,
+      yeni_is: ks.filter((k) => donemde(k.olusturma_zamani)).length, cozulen_is: cozulen.length, acik_is: acik.length,
+      acik_is_oncelik: oncelik, ortalama_cozum_saat: cozulen.length ? 26 : null,
+      yapay_zeka_elenen: 0, yapay_zeka_suphesi: 0, inceleme_bekleyen: inc.length },
+    kumelenmeyen_nedenleri: inc.reduce((m, i) => ({ ...m, [i.inceleme_nedeni]: (m[i.inceleme_nedeni] || 0) + 1 }), {}),
+    birimler: birimAdlari.map((b) => ({ birim: b, yeni_is: ks.filter((k) => k.birim === b && donemde(k.olusturma_zamani)).length,
+      cozulen_is: cozulen.filter((k) => k.birim === b).length, acik_is: acik.filter((k) => k.birim === b).length,
+      acil_acik: acik.filter((k) => k.birim === b && k.oncelik_seviyesi === 'P1').length, ortalama_cozum_saat: null })),
+    gunluk,
+    iklim: {
+      hava: { yagis_mm: +yagisli.reduce((s, g) => s + g.yagis, 0).toFixed(1), donma_cozulme_gunu: 4,
+        en_yagisli_gun: [...yagisli].sort((a, b) => b.yagis - a.yagis)[0]?.tarih },
+      bozulma_bugun: { seviye: iklim.bozulma.bugun.seviye, oran: iklim.bozulma.bugun.oran },
+      sel_uyarisi_3_gun: iklim.sel.uc_gun_icinde_uyari,
+      yagisli_gunlerde_su_arizasi: { yagisli_gun: yg.length, kuru_gun: kg.length, yagisli_gun_ort: ort(yg), kuru_gun_ort: ort(kg) },
+      karbon: { cozulen_cukur_co2e_kg: +cozulen.map(karbon).filter(Boolean).reduce((s, c) => s + c.co2e_kg, 0).toFixed(1),
+        acik_cukur_erken_onarim_kazanci_kg: +acik.map(karbon).filter(Boolean).reduce((s, c) => s + c.erken_onarim_kazanci_kg, 0).toFixed(1),
+        not: 'Yaklaşık.' },
+    },
+    not: 'SAHTE VERİ',
+  };
+}

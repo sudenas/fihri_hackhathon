@@ -27,6 +27,14 @@ npm run dev                 # http://localhost:5173
 - Vatandaş isteğe bağlı cep numarası bırakabilir (onay kutusu zorunlu). Düzeltilince SMS gider: **demo, gerçek SMS gönderilmez** (`backend/app/bildirim.py`, giden kutusu `GET /panel/bildirimler`, numara maskeli). Panelde numara görünmez.
 - Aynı noktada aynı tür arıza son 14 günde düzeltildiyse vatandaşa sorulur: *"Fotoğrafı bu tarihten sonra mı çektiniz?"* (`durum: "soru"` → `POST /ihbar/{no}/yanit {cevap: evet | hayir | emin_degilim}`). Evet → yeni iş, "🔁 yeniden bozuldu"; Hayır → iş açılmaz; Emin değilim → inceleme listesi.
 
+**İklim katmanı** (COP31'in iklim uyumu gündemiyle uyumlu; modeller `iklim/`, uçlar Kişi 3):
+- Haritanın üstünde **İklim riski** kartı: yol bozulma riski (bugün + 16 gün, normalin kaç katı), son 14 günde donma-çözülme günü, 7 günlük yağış, sel uyarısı. `GET /panel/iklim`; uç yoksa kart gizlenir, 503'te "İklim verisi alınamadı".
+- **🌧 Sağanak senaryosu (demo)** → `?senaryo=saganak`; kartta sarı "Senaryo, gerçek tahmin değil" etiketi.
+- `sel.oncelikli_noktalar` → haritada 💧 ve "Sağanaktan önce açılacak mazgallar" listesi (tıklayınca iş emri açılır).
+- İş emri kartında **🌱 Karbon (yaklaşık)**: `kume.karbon` (gis/karbon.py); CO₂e, beklerse oluşacak emisyon, erken onarım kazancı. Backend vermezse sahte modda aynı formül (`api.js > karbonHesapla`).
+- **📊 Haftalık analiz** (üst çubuk): `GET /panel/analiz?gun=7|30`; özet, günlük gelen/düzeltilen, birimler, kümeye girmeyenler, `iklim` bölümü (varsa).
+- Öncelik puanı iklimden **etkilenmez**; iklim yalnızca gösterilir.
+
 **İnceleme bekleyen** sekmesi (`GET /panel/inceleme`): fotoğrafta arıza tespit edilemeyen ya da kaydedilemeyen ihbarlar. Aciliyeti 11 ve üstü olan yeni bir ihbar gelince lacivert uyarı çıkar. Backend bu ucu desteklemiyorsa sekme gizlenir.
 **Sahte / tekrar ihbar rozetleri** (`ihbarlar[].sahte_kontrol`, `nlp/sahte_ihbar.py`): 📍 konum uyumsuz / doğrulandı / doğrulanamadı, 🔁 tekrar fotoğraf, 🕓 eski fotoğraf. Bilgi amaçlıdır; EXIF yoksa ihbar cezalandırılmaz.
 
@@ -54,6 +62,8 @@ Tüm çağrılar `src/api.js` içinde; uçlar `backend/app/main.py` ile aynı:
 | `GET /panel/inceleme` | "İnceleme bekleyen" sekmesi |
 | `POST /panel/kume/{id}/duzeltildi`, `GET /panel/kumeler?durum=kapali` | Düzeltildi düğmesi, "Düzeltilenler" listesi |
 | `POST /ihbar/{no}/yanit` | vatandaşın "bu tarihten sonra mı çektiniz?" yanıtı |
+| `GET /panel/iklim[?senaryo=saganak]` | iklim kartı, 💧 sağanak öncesi noktalar |
+| `GET /panel/analiz?gun=` | Haftalık analiz ekranı |
 | `GET /panel/yogun-bolgeler`, `GET /panel/kritik-noktalar` | harita katmanları |
 
 Panel istekleri `X-Panel-Anahtari` başlığını gönderir (backend `.env` > `PANEL_ANAHTARI`). CORS: backend `.env` > `CORS_ADRESLERI` içinde `http://localhost:5173` olmalı.
