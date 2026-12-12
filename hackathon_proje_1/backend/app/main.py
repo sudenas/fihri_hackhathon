@@ -35,6 +35,11 @@ async def omur(_app):
         log.error("%s", e)
     if ayarlar.DERINLIK_AKTIF and derinlik._model() is not None:
         log.info("Derinlik modeli yüklendi: %s", ayarlar.DERINLIK_MODELI)
+    try:  # aciliyet modülü (BERTurk varsa) ilk çağrıda yüklenir; burada ısıtılır
+        kaynak = moduller.aciliyet("ısınma", None).get("kaynak", moduller.ACILIYET_KAYNAK)
+        log.info("Aciliyet modülü hazır: %s (%s)", moduller.ACILIYET_KAYNAK, kaynak)
+    except Exception:
+        log.exception("Aciliyet modülü ısıtılamadı")
     yield
 
 

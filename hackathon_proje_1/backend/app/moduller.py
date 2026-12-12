@@ -46,9 +46,16 @@ def _tekrar_puani(n):
     return min(25, max(0, (int(n or 1) - 1) * 5))
 
 
-def _zenginlestir(k, fotolar):
-    """skor_bilesenleri + foto_url ekler (panel sözleşmesi)."""
+def _zenginlestir(k, fotolar, celiskiler):
+    """skor_bilesenleri, foto_url ve çelişki bilgisi ekler (panel sözleşmesi)."""
     k.setdefault("kume_id", k.get("id"))
+    # Çelişkili ihbarlar gizlenmez; kümede kaç tane olduğu ve inceleme gerektiği işaretlenir.
+    if "ihbarlar" in k and baglan is None:
+        n = sum(1 for i in k["ihbarlar"] if i.get("celiski"))
+    else:
+        n = celiskiler.get(k["kume_id"], 0)
+    k["celiskili_ihbar_sayisi"] = int(n)
+    k["inceleme_gerekli"] = n > 0
     k["skor_bilesenleri"] = {
         "hasar_siddeti": int(k.get("hasar_siddeti_puani") or 0),
         "tekrar": _tekrar_puani(k.get("bildirim_sayisi")),
@@ -75,17 +82,31 @@ def _temsilci_fotolar(kume_idleri=None):
     return sonuc
 
 
+def _celiski_sayilari(kume_idleri=None):
+    """Her kümedeki çelişkili (metin fotoğrafla uyuşmayan) ihbar sayısı."""
+    if baglan is None:
+        return {}
+    with baglan() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT kume_id, COUNT(*) FROM ihbarlar
+               WHERE celiski AND (%(ids)s IS NULL OR kume_id = ANY(%(ids)s)) GROUP BY kume_id""",
+            {"ids": kume_idleri})
+        sonuc = dict(cur.fetchall())
+    conn.close()
+    return sonuc
+
+
 def kumeleri_listele(birim=None, durum="acik"):
     if baglan is None:
         ks = _kumeleri_listele(birim)
     else:
         ks = _kumeleri_listele(birim, durum)
-    fotolar = _temsilci_fotolar()
-    return [_zenginlestir(k, fotolar) for k in ks]
+    fotolar, celiskiler = _temsilci_fotolar(), _celiski_sayilari()
+    return [_zenginlestir(k, fotolar, celiskiler) for k in ks]
 
 
 def kume_getir(kume_id):
     k = _kume_getir(kume_id)
     if k is None:
         return None
-    return _zenginlestir(k, _temsilci_fotolar([kume_id]))
+    return _zenginlestir(k, _temsilci_fotolar([kume_id]), _celiski_sayilari([kume_id]))
