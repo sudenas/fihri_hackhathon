@@ -3,6 +3,7 @@
 Gerçek sürümler gelince moduller.py onları otomatik kullanır; bu dosyaya dokunmaya gerek yok.
 """
 import math
+from datetime import datetime, timedelta, timezone
 import threading
 
 # ---------------- Kişi 2 yerine: aciliyet ----------------
@@ -33,6 +34,8 @@ def aciliyet(aciklama, yolo_sinif):
 _kumeler = {}
 _kilit = threading.Lock()
 YARICAP_M, KOK_NEDEN_M = 15, 20
+_ANA_KATEGORI = {"cukur_yuzeysel": "cukur", "cukur_orta": "cukur", "cukur_derin_cokme": "cukur",
+                 "su_arizasi": "su", "elektrik_arizasi": "elektrik", "kaldirim_tabela_hasari": "kaldirim_tabela"}
 
 
 def _mesafe(a1, b1, a2, b2):
@@ -73,6 +76,7 @@ def kaydet_ve_kumele(ihbar):
         else:
             kid = len(_kumeler) + 1
             k = {"kume_id": kid, "durum": "acik", "bildirim_sayisi": 1, "kritik_yakinlik_puani": 0,
+                 "onceki_kume_id": ihbar.get("onceki_kume_id"), "cozulme_zamani": None, "cozum_notu": None,
                  "ihbarlar": [ihbar], **{a: ihbar.get(a) for a in (
                      "enlem", "boylam", "sinif", "ana_kategori", "birim", "hasar_siddeti_puani",
                      "aciliyet_puani", "tadilat_talimati", "derinlik", "foto_url", "aninda_bildirim")}}
@@ -101,16 +105,60 @@ def _ozet(k):
     return d
 
 
-def kumeleri_listele(birim=None):
+def kumeleri_listele(birim=None, durum="acik"):
     with _kilit:
-        ks = [k for k in _kumeler.values() if birim in (None, "", k["birim"])]
+        ks = [k for k in _kumeler.values() if birim in (None, "", k["birim"]) and durum in (None, k["durum"])]
         return [_ozet(k) for k in sorted(ks, key=lambda k: -k["oncelik_skoru"])]
 
 
 def kume_getir(kume_id):
     with _kilit:
         k = _kumeler.get(kume_id)
-        return None if k is None else {**_ozet(k), "ihbarlar": list(k["ihbarlar"])}
+        if k is None:
+            return None
+        # telefon panele hiç gitmez
+        return {**_ozet(k), "ihbarlar": [{a: v for a, v in i.items() if a != "telefon"} for i in k["ihbarlar"]]}
+
+
+def kumeyi_coz(kume_id, cozum_notu=None):
+    with _kilit:
+        k = _kumeler.get(kume_id)
+        if k is None:
+            return None
+        zaten = k["durum"] == "kapali"
+        k["durum"] = "kapali"
+        k["cozulme_zamani"] = k.get("cozulme_zamani") or datetime.now(timezone.utc).isoformat()
+        k["cozum_notu"] = cozum_notu or k.get("cozum_notu")
+        bil = [{"ihbar_id": i.get("ihbar_id"), "telefon": i["telefon"]} for i in k["ihbarlar"]
+               if i.get("bildirim_izni") and i.get("telefon") and not i.get("bildirim_gonderildi")]
+        return {"kume_id": kume_id, "cozulme_zamani": k["cozulme_zamani"], "zaten_kapaliydi": zaten,
+                "sinif": k["sinif"], "birim": k["birim"], "bildirilecekler": bil}
+
+
+def bildirim_gonderildi_isaretle(ihbar_idleri):
+    simdi = datetime.now(timezone.utc).isoformat()
+    with _kilit:
+        for k in _kumeler.values():
+            for i in k["ihbarlar"]:
+                if i.get("ihbar_id") in ihbar_idleri:
+                    i["bildirim_gonderildi"] = simdi
+
+
+def yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
+    kat = _ANA_KATEGORI.get(sinif)
+    sinir = datetime.now(timezone.utc) - timedelta(days=gun)
+    with _kilit:
+        aday = [k for k in _kumeler.values() if k["durum"] == "kapali" and k.get("cozulme_zamani")
+                and _ANA_KATEGORI.get(k["sinif"]) == kat
+                and datetime.fromisoformat(k["cozulme_zamani"]) >= sinir
+                and _mesafe(k["enlem"], k["boylam"], enlem, boylam) <= yaricap_m]
+        acik_var = any(k["durum"] == "acik" and _ANA_KATEGORI.get(k["sinif"]) == kat
+                       and _mesafe(k["enlem"], k["boylam"], enlem, boylam) <= yaricap_m for k in _kumeler.values())
+        if not aday or acik_var:
+            return None
+        k = max(aday, key=lambda k: k["cozulme_zamani"])
+        return {"kume_id": k["kume_id"], "cozulme_zamani": k["cozulme_zamani"], "sinif": k["sinif"],
+                "mesafe_m": round(_mesafe(k["enlem"], k["boylam"], enlem, boylam))}
 
 
 def yogun_bolgeler(birim=None):

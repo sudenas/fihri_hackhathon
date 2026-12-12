@@ -48,6 +48,9 @@ class IhbarGirdi(BaseModel):
     celiski_aciklama: Optional[str] = Field(None, description="Çelişkinin nedeni (Kişi 2)")
     derinlik: Optional[dict] = Field(None, description="Göreli derinlik + malzeme tahmini (Kişi 1)")
     sahte_kontrol: Optional[dict] = Field(None, description="EXIF konum/tarih + tekrar fotoğraf kontrolü (Kişi 2)")
+    telefon: Optional[str] = Field(None, max_length=20, description="+905XXXXXXXXX; yalnızca bildirim_izni ile saklanır")
+    bildirim_izni: bool = Field(False, description="Düzeltilince SMS için izin")
+    onceki_kume_id: Optional[int] = Field(None, description="Yeniden bozulma: daha önce düzeltilmiş küme")
 
     model_config = {"json_schema_extra": {"example": {
         "sinif": "cukur_derin_cokme", "enlem": 41.2089, "boylam": 32.6190,
