@@ -262,7 +262,12 @@ export default function App() {
             <button type="submit">Giriş</button>
           </form>
         )}
-        <button className="analiz-dugme" onClick={() => setAnalizAcik(true)} disabled={!yetkili}>📊 Haftalık analiz</button>
+        <button className="analiz-dugme" onClick={() => setAnalizAcik(true)} disabled={!yetkili}>
+          <svg className="analiz-ikon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 13.5h12M4 11V8M7 11V5M10 11V7M13 11V3.5" />
+          </svg>
+          Haftalık analiz
+        </button>
         <div className="guncelleme" title={`Her ${YENILEME_MS / 1000} sn yenilenir`}>
           <i className={hata ? 'kopuk' : 'bagli'} />
           {sonGuncelleme ? `Güncellendi ${sonGuncelleme.toLocaleTimeString('tr-TR')}` : 'Bağlanıyor…'}
