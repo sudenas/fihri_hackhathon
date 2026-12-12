@@ -36,20 +36,24 @@
   width: 64px; height: 64px; border-radius: 50%; background: var(--vurgu); color: #fff; font-size: 34px;
   display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;
 }
-.v-tik.inceleme { background: #f57c00; }
+.v-tik.inceleme { background: #f2b705; }
 .v-sonuc h2 { margin: 6px 0; color: var(--ana); }
 .v-bilgi { text-align: left; background: var(--zemin); border-radius: 12px; padding: 6px 14px; margin: 18px 0 12px; }
 .v-bilgi div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--cizgi); }
 .v-bilgi div:last-child { border-bottom: 0; }
 .v-bilgi span { color: var(--soluk); }
 .v-not { text-align: left; background: var(--vurgu-zemin); color: var(--vurgu); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+/* Olumsuz sonuç (ihbar kaydedilmedi) turuncu, incelemeye düşen (çelişki, belirsiz fotoğraf) sarı */
+.v-not.olumsuz { background: #fff1e6; color: #b34700; border-left: 4px solid #f57c00; }
+.v-not.uyari { background: #fff8db; color: #7a5a00; border-left: 4px solid #f2b705; }
 
 .v-istege { font-weight: 400; color: var(--soluk); font-size: 13px; }
 .v-girdi { font: inherit; padding: 10px 12px; border: 1px solid #d3dae1; border-radius: 10px; }
 .v-girdi:focus { outline: 2px solid var(--ana-acik); outline-offset: 1px; }
 .v-onay { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--soluk); line-height: 1.4; }
 .v-onay input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
-.v-mazgal { color: inherit; background: #eef5fb; border-radius: 8px; padding: 8px 10px; margin-top: 4px; }
+.v-tur button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; font-size: 15px; }
+.v-tur small { font-weight: 400; font-size: 12px; color: var(--soluk); }
 
 /* "Yakın zamanda düzeltildi" sorusu */
 .v-tik.soru { background: var(--ana-acik); }
@@ -61,7 +65,7 @@
 .v-secenekler .v-buton { margin-top: 0; }
 
 .v-alt { padding: 12px 18px 18px; text-align: center; font-size: 11px; color: var(--soluk); border-top: 1px solid var(--cizgi); }
-.v-tik.red { background: #c62828; }
+.v-tik.red { background: #f57c00; }
 
 /* Sekmeler: Belediye karnesi | Arıza bildir */
 .v-sekmeler { display: flex; background: var(--ana-zemin); padding: 4px; gap: 4px; margin: 12px 18px 0; border-radius: 12px; }

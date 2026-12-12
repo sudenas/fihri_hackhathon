@@ -95,7 +95,7 @@ function Sonuc({ sonuc, onYeni, kanal }) {
           <div><span>Yönlendirilen birim</span><b>{sonuc.birim || '—'}</b></div>
         </div>
       )}
-      {sonuc.mesaj && <p className="v-not">{sonuc.mesaj}</p>}
+      {sonuc.mesaj && <p className={`v-not ${reddedildi ? 'olumsuz' : iletildi || kapandi ? '' : 'uyari'}`}>{sonuc.mesaj}</p>}
       {kanal && !kapandi && !reddedildi && (
         <p className="v-soluk">Arıza giderildiğinde {kanal === 'sms' ? 'bıraktığınız numaraya SMS' : 'e-posta adresinize bilgi'} gönderilecek.</p>
       )}
@@ -246,13 +246,18 @@ export default function VatandasApp() {
             onChange={(e) => setAciklama(e.target.value)}
             rows={3}
           />
-          <label className="v-onay v-mazgal">
-            <input type="checkbox" checked={mazgal} onChange={(e) => setMazgal(e.target.checked)} />
-            <span>🌧 <b>Tıkalı mazgal</b> bildiriyorum (yağmur suyu ızgarası). Fotoğraf kanıt olarak eklenir;
-              ihbar Su ve Kanalizasyon İdaresi'ne gider.</span>
-          </label>
+          <label className="v-adim">3 · Sorun türü</label>
+          {/* Tıkalı mazgal YOLO'da yok: vatandaş seçer, fotoğraf kanıttır (backend sorun_turu=tikali_mazgal) */}
+          <div className="v-kanallar v-tur" role="radiogroup" aria-label="Sorun türü">
+            {[[false, '✨ Otomatik algıla', 'fotoğraftan'], [true, '🌧 Tıkalı mazgal', 'yağmur ızgarası']].map(([d, ad, alt]) => (
+              <button type="button" key={ad} role="radio" aria-checked={mazgal === d}
+                className={mazgal === d ? 'secili' : ''} onClick={() => setMazgal(d)}>
+                {ad}<small>{alt}</small>
+              </button>
+            ))}
+          </div>
 
-          <label className="v-adim">3 · Konum</label>
+          <label className="v-adim">4 · Konum</label>
           <button type="button" className="v-ikincil" onClick={konumumuKullan}>📍 Konumumu kullan</button>
           <MapContainer center={HARITA_MERKEZI} zoom={14} className="v-harita">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap" />
@@ -262,7 +267,7 @@ export default function VatandasApp() {
             {konum ? `Seçilen konum: ${konum[0].toFixed(5)}, ${konum[1].toFixed(5)}` : 'veya haritaya dokunarak seçin'}
           </div>
 
-          <label className="v-adim">4 · Arıza giderilince haber verelim mi? <span className="v-istege">(isteğe bağlı)</span></label>
+          <label className="v-adim">5 · Arıza giderilince haber verelim mi? <span className="v-istege">(isteğe bağlı)</span></label>
           <div className="v-kanallar" role="radiogroup">
             {[['', 'Bildirim istemiyorum'], ['sms', 'SMS'], ['eposta', 'E-posta']].map(([d, ad]) => (
               <button type="button" key={d} role="radio" aria-checked={kanal === d}
