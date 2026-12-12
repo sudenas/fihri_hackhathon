@@ -8,10 +8,11 @@ yeniden hesaplanıp kumeler tablosuna yazılır.
 """
 import json
 
-try:
+# Paket olarak yüklenince (backend) eksik bağımlılık (ör. psycopg2) gerçek adıyla görünsün (#6)
+if __package__:
     from .veritabani import baglan
     from .sorgular import kume_detay, kumeleri_listele
-except ImportError:  # gis/ içinden çalıştırılınca
+else:  # gis/ içinden çalıştırılınca
     from veritabani import baglan
     from sorgular import kume_detay, kumeleri_listele
 
@@ -220,8 +221,8 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
         """
         INSERT INTO ihbarlar (kume_id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani,
                               tadilat_talimati, hasar_siddeti_puani, aciliyet_puani,
-                              risk_ifadeleri, celiski, konum)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                              risk_ifadeleri, celiski, celiski_aciklama, derinlik, konum)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography)
         RETURNING id
         """,
@@ -238,6 +239,8 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
             ihbar.get("aciliyet_puani", 0),
             ihbar.get("risk_ifadeleri", []),
             ihbar.get("celiski", False),
+            ihbar.get("celiski_aciklama") or None,
+            json.dumps(ihbar["derinlik"]) if ihbar.get("derinlik") else None,
             ihbar["boylam"],
             ihbar["enlem"],
         ),

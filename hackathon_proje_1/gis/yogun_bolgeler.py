@@ -10,9 +10,9 @@ import json
 import numpy as np
 from sklearn.cluster import DBSCAN
 
-try:
+if __package__:  # paket olarak yüklenince eksik bağımlılık gerçek adıyla görünsün (#6)
     from .veritabani import baglan
-except ImportError:  # gis/ içinden çalıştırılınca
+else:  # gis/ içinden çalıştırılınca
     from veritabani import baglan
 
 DUNYA_YARICAPI_M = 6_371_000
