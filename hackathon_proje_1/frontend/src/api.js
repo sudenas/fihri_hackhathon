@@ -31,7 +31,10 @@ async function istek(yol, secenek = {}, panel = false) {
   if (!r.ok) {
     let detay = '';
     try { const j = await r.json(); detay = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch { /* boş */ }
-    throw new Error(detay || `${r.status} ${r.statusText}`);
+    const e = new Error(detay || `${r.status} ${r.statusText}`);
+    e.status = r.status;
+    e.rotaYok = r.status === 404 && (!detay || detay === 'Not Found'); // FastAPI: uç tanımlı değil
+    throw e;
   }
   return r;
 }
@@ -188,11 +191,21 @@ export async function getKumeler(birim = '', durum = 'acik') {
  * Yanıt: {kume_id, durum: 'kapali', cozulme_zamani, sms_kuyruga_alinan}
  */
 export async function kumeyiCoz(id, not = '') {
-  // backend/app/main.py > kume_duzeltildi: POST /panel/kume/{id}/duzeltildi {cozum_notu}
-  //   -> {kume_id, durum, cozulme_zamani, zaten_kapaliydi, bildirim_gonderilen, sms_metni}
-  const r = MOCK ? await mockKumeyiCoz(id, not) : await (await istek(`/panel/kume/${id}/duzeltildi`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cozum_notu: not || null }),
-  }, true)).json();
+  // Backend iki adla da yazılmış oldu: POST /panel/kume/{id}/cozuldu {not} (şu anki main) ya da
+  // /duzeltildi {cozum_notu}. Önce /cozuldu, uç yoksa /duzeltildi. Not iki adla da gönderilir.
+  //   -> {kume_id, durum, cozulme_zamani, sms_kuyruga_alinan | bildirim_gonderilen, zaten_kapaliydi?}
+  let r;
+  if (MOCK) r = await mockKumeyiCoz(id, not);
+  else {
+    const secenek = { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ not: not || null, cozum_notu: not || null }) };
+    try {
+      r = await (await istek(`/panel/kume/${id}/cozuldu`, secenek, true)).json();
+    } catch (e) {
+      if (!e.rotaYok) throw e;
+      r = await (await istek(`/panel/kume/${id}/duzeltildi`, secenek, true)).json();
+    }
+  }
   return { ...r, sms_sayisi: sayi(r.bildirim_gonderilen ?? r.sms_kuyruga_alinan, 0) };
 }
 
@@ -279,8 +292,9 @@ export async function postIhbar({ foto, aciklama, enlem, boylam, telefon }) {
  *   durum: 'iletildi' | 'inceleme' | 'soru' (yakında düzeltilmiş yer) | 'eski_goruntu'
  *   soru ise: duzeltme_tarihi, soru (hazır metin), secenekler {evet, hayir, emin_degilim}
  */
+const DURUM_ESLEME = { onay_gerekli: 'soru', kapandi: 'eski_goruntu' };
 function vatandasYanitDuzelt(y) {
-  return { ...y, duzeltme_tarihi: y.duzeltme_tarihi || y.cozulme_zamani };
+  return { ...y, durum: DURUM_ESLEME[y.durum] || y.durum, duzeltme_tarihi: y.duzeltme_tarihi || y.cozulme_zamani };
 }
 
 /**
@@ -291,9 +305,23 @@ function vatandasYanitDuzelt(y) {
  */
 export async function ihbarYanitla(ihbarNo, cevap) {
   if (MOCK) return vatandasYanitDuzelt(await mockIhbarYanitla(ihbarNo, cevap));
-  return vatandasYanitDuzelt(await (await istek(`/ihbar/${encodeURIComponent(ihbarNo)}/yanit`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cevap }),
-  })).json());
+  const no = encodeURIComponent(ihbarNo);
+  const gonder = (yol, govde) => istek(yol, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) }).then((r) => r.json());
+  const sonraMi = { evet: true, hayir: false, emin_degilim: null }[cevap];
+  try {
+    return vatandasYanitDuzelt(await gonder(`/ihbar/${no}/onay`, { sonra_mi: sonraMi }));
+  } catch (e) {
+    if (!e.rotaYok) throw e;
+    return vatandasYanitDuzelt(await gonder(`/ihbar/${no}/yanit`, { cevap }));
+  }
+}
+
+/** İnceleme kararı: POST /panel/inceleme/{id}/onayla (işe dönüştür) ya da /reddet. */
+export async function incelemeKarar(ihbarId, karar) {
+  if (MOCK) return mockIncelemeKarar(ihbarId, karar);
+  return (await istek(`/panel/inceleme/${encodeURIComponent(ihbarId)}/${karar === 'onayla' ? 'onayla' : 'reddet'}`,
+    { method: 'POST' }, true)).json();
 }
 
 /** Türkiye cep numarası -> +905XXXXXXXXX; geçersizse null. */
@@ -383,6 +411,16 @@ function mockIncelemeOku() {
   ];
 }
 const mockIncelemeYaz = (l) => localStorage.setItem(INCELEME_ANAHTARI, JSON.stringify(l));
+async function mockIncelemeKarar(ihbarId, karar) {
+  const l = mockIncelemeOku();
+  const i = l.find((x) => x.ihbar_id === ihbarId);
+  if (!i) throw new Error('İnceleme bekleyen böyle bir ihbar yok.');
+  if (karar === 'onayla' && !i.ise_donusturulebilir) {
+    throw new Error('Bu ihbar işe dönüştürülemiyor: fotoğrafta arıza tespit edilmemiş. Reddedebilirsiniz.');
+  }
+  mockIncelemeYaz(l.filter((x) => x.ihbar_id !== ihbarId));
+  return { ihbar_id: ihbarId, durum: karar === 'onayla' ? 'onaylandi' : 'reddedildi' };
+}
 
 // Fotoğrafı küçültüp data URL yapar (blob URL başka sekmede açılmaz).
 async function kucukFoto(dosya, enFazla = 800) {

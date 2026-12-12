@@ -60,3 +60,4 @@
 .v-secenekler .v-buton { margin-top: 0; }
 
 .v-alt { padding: 12px 18px 18px; text-align: center; font-size: 11px; color: var(--soluk); border-top: 1px solid var(--cizgi); }
+.v-tik.red { background: #c62828; }

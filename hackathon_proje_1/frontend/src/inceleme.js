@@ -3,6 +3,10 @@ export const NEDEN_AD = {
   tespit_yok: { kisa: 'Tespit yok', uzun: 'Fotoğrafta arıza otomatik tespit edilemedi. Fotoğrafa bakıp türünü ve birimini belirleyin.' },
   kayit_hatasi: { kisa: 'Kayıt hatası', uzun: 'Arıza tespit edildi ama kümelemeye kaydedilemedi (veritabanı). Sistem yöneticisine iletin.' },
   duzeltme_sonrasi_belirsiz: { kisa: 'Düzeltilen yer', uzun: 'Bu nokta yakın zamanda düzeltildi; vatandaş fotoğrafın düzeltmeden sonra çekildiğinden emin değil. Yerinde kontrol edin.' },
+  cozulen_yer_belirsiz: { kisa: 'Düzeltilen yer', uzun: 'Bu nokta yakın zamanda düzeltildi; vatandaş fotoğrafın düzeltmeden sonra çekildiğinden emin değil. Yerinde kontrol edin.' },
+  yapay_zeka_suphesi: { kisa: 'YZ şüphesi', uzun: 'Fotoğraf yapay zekâ ile üretilmiş olabilir. Gerçekse işe dönüştürün, değilse reddedin.' },
+  yapay_zeka: { kisa: 'YZ görseli', uzun: 'Fotoğraf yapay zekâ ile üretilmiş bulundu; ihbar elendi.' },
+  eski_goruntu: { kisa: 'Eski görüntü', uzun: 'Vatandaş fotoğrafın düzeltmeden önce çekildiğini belirtti; iş açılmadı.' },
 };
 
 export function zamanOnce(iso) {
