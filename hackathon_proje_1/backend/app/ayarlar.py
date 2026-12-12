@@ -20,6 +20,8 @@ YOLO_GUVEN = float(os.getenv("YOLO_GUVEN", "0.30"))
 DERINLIK_AKTIF = os.getenv("DERINLIK_AKTIF", "1") == "1"
 DERINLIK_MODELI = os.getenv("DERINLIK_MODELI", "depth-anything/Depth-Anything-V2-Small-hf")
 YUKLEME_KLASORU = _yol("YUKLEME_KLASORU", "backend/yuklemeler")
+# Belediye paneli anahtarı. Boşsa panel korumasız çalışır (yalnızca geliştirme için).
+PANEL_ANAHTARI = os.getenv("PANEL_ANAHTARI", "").strip()
 CORS_ADRESLERI = [a.strip() for a in os.getenv("CORS_ADRESLERI", "http://localhost:5173").split(",")]
 
 YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)
