@@ -1,0 +1,37 @@
+/* Vatandaş uygulaması: telefon öncelikli, tek sütun */
+.v-sayfa { max-width: 480px; margin: 0 auto; min-height: 100%; background: #fff; font-size: 15px; }
+.v-ust { background: #1565c0; color: #fff; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; }
+.v-ust b { font-size: 20px; }
+.v-ust span { opacity: .85; font-size: 13px; }
+
+.v-form { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 28px; }
+.v-adim { font-weight: 700; margin-top: 8px; }
+.v-foto {
+  border: 2px dashed #c5ccd3; border-radius: 12px; min-height: 170px; display: flex; align-items: center;
+  justify-content: center; overflow: hidden; color: #66727f; font-weight: 600; cursor: pointer; background: #f7f9fb;
+}
+.v-foto img { width: 100%; max-height: 300px; object-fit: cover; }
+.v-form textarea { font: inherit; padding: 10px 12px; border: 1px solid #d5dbe1; border-radius: 10px; resize: vertical; }
+.v-harita { height: 230px; border-radius: 12px; }
+.v-soluk { color: #66727f; font-size: 13px; }
+.v-hata { background: #fdecea; color: #b71c1c; padding: 10px 12px; border-radius: 8px; }
+
+.v-buton {
+  margin-top: 10px; background: #1565c0; border: 0; color: #fff; font-weight: 700; font-size: 16px;
+  padding: 14px; border-radius: 12px; width: 100%;
+}
+.v-buton:disabled { opacity: .6; cursor: wait; }
+.v-ikincil { padding: 10px; border-radius: 10px; font-weight: 600; }
+
+.v-sonuc { padding: 32px 22px; text-align: center; }
+.v-tik {
+  width: 64px; height: 64px; border-radius: 50%; background: #2e7d32; color: #fff; font-size: 34px;
+  display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;
+}
+.v-tik.inceleme { background: #f57c00; }
+.v-sonuc h2 { margin: 6px 0; }
+.v-bilgi { text-align: left; background: #f4f6f8; border-radius: 12px; padding: 6px 14px; margin: 18px 0 12px; }
+.v-bilgi div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e2e6ea; }
+.v-bilgi div:last-child { border-bottom: 0; }
+.v-bilgi span { color: #66727f; }
+.v-not { text-align: left; background: #e8f1fb; color: #0d47a1; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
