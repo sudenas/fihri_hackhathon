@@ -44,4 +44,19 @@
 .v-bilgi span { color: var(--soluk); }
 .v-not { text-align: left; background: var(--vurgu-zemin); color: var(--vurgu); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
 
+.v-istege { font-weight: 400; color: var(--soluk); font-size: 13px; }
+.v-girdi { font: inherit; padding: 10px 12px; border: 1px solid #d3dae1; border-radius: 10px; }
+.v-girdi:focus { outline: 2px solid var(--ana-acik); outline-offset: 1px; }
+.v-onay { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--soluk); line-height: 1.4; }
+.v-onay input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+
+/* "Yakın zamanda düzeltildi" sorusu */
+.v-tik.soru { background: var(--ana-acik); }
+.v-soru { font-size: 16px; line-height: 1.45; margin: 8px 0; }
+.v-secenekler { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.v-secenekler button { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.v-secenekler .v-ikincil { padding: 12px; font-size: 15px; }
+.v-secenekler small { font-weight: 400; font-size: 12px; opacity: .85; }
+.v-secenekler .v-buton { margin-top: 0; }
+
 .v-alt { padding: 12px 18px 18px; text-align: center; font-size: 11px; color: var(--soluk); border-top: 1px solid var(--cizgi); }

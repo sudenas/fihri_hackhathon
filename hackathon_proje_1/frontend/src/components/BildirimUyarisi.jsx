@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { sinifAdi } from '../sabitler';
+import { seviyeAdi, sinifAdi } from '../sabitler';
 
 // Ekranın üstünde uyarı:
 //  - kume: bildirim_gonder: true gelen küme (kırmızı)
@@ -29,7 +29,7 @@ export default function BildirimUyarisi({ kume, ihbar, onAc, onKapat }) {
     <div className="bildirim" role="alert">
       <span className="bildirim-ikon">🚨</span>
       <div onClick={onAc} className="bildirim-metin">
-        <b>ACİL · {kume.oncelik_seviyesi} · Skor {kume.oncelik_skoru}</b>
+        <b>{seviyeAdi(kume.oncelik_seviyesi).toLocaleUpperCase('tr')} · Öncelik puanı {kume.oncelik_skoru}/100</b>
         <span>{sinifAdi(kume.sinif)} → {kume.birim} bilgilendirildi ({kume.bildirim_sayisi} bildirim). Görmek için tıklayın.</span>
       </div>
       <button className="kapat" onClick={onKapat} aria-label="Kapat">×</button>

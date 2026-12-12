@@ -6,7 +6,7 @@ import L from 'leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { postIhbar, HARITA_MERKEZI } from '../api';
+import { postIhbar, ihbarOnayla, telefonDuzelt, HARITA_MERKEZI } from '../api';
 import { KURUM } from '../kurum';
 import KurumLogosu from '../components/KurumLogosu';
 import './vatandas.css';
@@ -23,14 +23,63 @@ function KonumSecici({ konum, setKonum }) {
   return konum ? <Marker position={konum} icon={pin} /> : null;
 }
 
-// Backend yanıtı (backend/app/main.py > ihbar_olustur):
-//   {ihbar_no, durum: "iletildi", kategori, birim, mesaj}  ya da  {ihbar_no, durum: "inceleme", mesaj}
-function Sonuc({ sonuc, onYeni }) {
-  const iletildi = sonuc.durum === 'iletildi';
+const tarihYaz = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+// durum "onay_gerekli": aynı noktadaki aynı tür arıza yakın zamanda düzeltildi olarak işaretlenmiş.
+// Vatandaşın fotoğrafı eski olabilir (önce çekip sonra yüklemiş) ya da yer yeniden bozulmuş olabilir.
+function DuzeltilmisSorusu({ sonuc, onCevap }) {
+  const [bekliyor, setBekliyor] = useState(null);
+  const [hata, setHata] = useState('');
+  async function cevapla(deger) {
+    setBekliyor(String(deger));
+    setHata('');
+    try {
+      await onCevap(deger);
+    } catch (e) {
+      setHata(e.message);
+      setBekliyor(null);
+    }
+  }
   return (
     <div className="v-sonuc">
-      <div className={`v-tik ${iletildi ? '' : 'inceleme'}`}>{iletildi ? '✓' : '…'}</div>
-      <h2>İhbarınız alındı</h2>
+      <div className="v-tik soru">?</div>
+      <h2>Bir sorumuz var</h2>
+      <p className="v-soru">
+        Bu noktadaki <b>{(sonuc.kategori || 'arıza').toLocaleLowerCase('tr')}</b>,{' '}
+        <b>{tarihYaz(sonuc.cozulme_zamani)}</b> tarihinde belediye tarafından <b>düzeltildi</b> olarak işaretlendi.
+      </p>
+      <p className="v-soru">Fotoğrafı bu tarihten <b>sonra</b> mı çektiniz?</p>
+      <div className="v-secenekler">
+        <button className="v-buton" disabled={bekliyor != null} onClick={() => cevapla(true)}>
+          {bekliyor === 'true' ? 'Gönderiliyor…' : `Evet, ${tarihYaz(sonuc.cozulme_zamani)} sonrası çektim`}
+          <small>Yer yeniden bozulmuş, ihbarım iletilsin</small>
+        </button>
+        <button className="v-ikincil" disabled={bekliyor != null} onClick={() => cevapla(false)}>
+          Hayır, daha önce çekmiştim
+          <small>Eski fotoğraf; arıza zaten giderilmiş</small>
+        </button>
+        <button className="v-ikincil" disabled={bekliyor != null} onClick={() => cevapla(null)}>
+          Emin değilim
+          <small>Ekipler yerinde kontrol etsin</small>
+        </button>
+      </div>
+      {hata && <div className="v-hata">{hata}</div>}
+    </div>
+  );
+}
+
+// Backend yanıtı (backend/app/main.py > ihbar_olustur, ihbar onayı):
+//   {ihbar_no, durum: "iletildi" | "inceleme" | "kapandi", kategori?, birim?, mesaj}
+function Sonuc({ sonuc, onYeni, telefonVar }) {
+  const iletildi = sonuc.durum === 'iletildi';
+  const kapandi = sonuc.durum === 'kapandi';
+  return (
+    <div className="v-sonuc">
+      <div className={`v-tik ${iletildi || kapandi ? '' : 'inceleme'}`}>{iletildi || kapandi ? '✓' : '…'}</div>
+      <h2>{kapandi ? 'Teşekkür ederiz' : 'İhbarınız alındı'}</h2>
       <p className="v-soluk">Takip no: <b>{sonuc.ihbar_no}</b></p>
 
       {iletildi && (
@@ -40,6 +89,7 @@ function Sonuc({ sonuc, onYeni }) {
         </div>
       )}
       {sonuc.mesaj && <p className="v-not">{sonuc.mesaj}</p>}
+      {telefonVar && !kapandi && <p className="v-soluk">📱 Arıza giderildiğinde bıraktığınız numaraya SMS gönderilecek.</p>}
 
       <button className="v-buton" onClick={onYeni}>Yeni ihbar gönder</button>
     </div>
@@ -54,6 +104,8 @@ export default function VatandasApp() {
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState('');
   const [sonuc, setSonuc] = useState(null);
+  const [telefon, setTelefon] = useState('');
+  const [izin, setIzin] = useState(false);
 
   useEffect(() => () => onizleme && URL.revokeObjectURL(onizleme), [onizleme]);
 
@@ -77,10 +129,16 @@ export default function VatandasApp() {
     if (!foto) return setHata('Lütfen bir fotoğraf ekleyin.');
     if (!aciklama.trim()) return setHata('Lütfen kısa bir açıklama yazın.');
     if (!konum) return setHata('Lütfen konumu seçin.');
+    let tel = null;
+    if (telefon.trim()) {
+      tel = telefonDuzelt(telefon);
+      if (!tel) return setHata('Telefon numarası geçersiz. Örnek: 0532 123 45 67');
+      if (!izin) return setHata('SMS ile bilgilendirme için onay kutusunu işaretleyin ya da numarayı boş bırakın.');
+    }
     setHata('');
     setGonderiliyor(true);
     try {
-      setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1] }));
+      setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1], telefon: tel }));
     } catch (err) {
       setHata(`Gönderilemedi, lütfen tekrar deneyin. (${err.message})`);
     } finally {
@@ -90,6 +148,11 @@ export default function VatandasApp() {
 
   function yeniIhbar() {
     setSonuc(null); setFoto(null); setOnizleme(null); setAciklama(''); setKonum(null);
+    setTelefon(''); setIzin(false);
+  }
+
+  async function duzeltilmisCevap(sonraMi) {
+    setSonuc(await ihbarOnayla(sonuc.ihbar_no, sonraMi));
   }
 
   return (
@@ -103,8 +166,10 @@ export default function VatandasApp() {
         </div>
       </header>
 
-      {sonuc ? (
-        <Sonuc sonuc={sonuc} onYeni={yeniIhbar} />
+      {sonuc?.durum === 'onay_gerekli' ? (
+        <DuzeltilmisSorusu sonuc={sonuc} onCevap={duzeltilmisCevap} />
+      ) : sonuc ? (
+        <Sonuc sonuc={sonuc} onYeni={yeniIhbar} telefonVar={Boolean(telefon.trim())} />
       ) : (
         <form onSubmit={gonder} className="v-form">
           <label className="v-adim">1 · Fotoğraf</label>
@@ -131,6 +196,22 @@ export default function VatandasApp() {
           <div className="v-soluk">
             {konum ? `Seçilen konum: ${konum[0].toFixed(5)}, ${konum[1].toFixed(5)}` : 'veya haritaya dokunarak seçin'}
           </div>
+
+          <label className="v-adim" htmlFor="telefon">4 · Bilgilendirme <span className="v-istege">(isteğe bağlı)</span></label>
+          <input
+            id="telefon" type="tel" inputMode="tel" autoComplete="tel" className="v-girdi"
+            placeholder="Cep telefonu, ör. 0532 123 45 67" value={telefon}
+            onChange={(e) => setTelefon(e.target.value)}
+          />
+          {telefon.trim() && (
+            <label className="v-onay">
+              <input type="checkbox" checked={izin} onChange={(e) => setIzin(e.target.checked)} />
+              <span>
+                Arıza giderildiğinde bu numaraya SMS gönderilmesini kabul ediyorum. Numaram yalnızca bu bilgilendirme
+                için kullanılır, belediye çalışanlarına gösterilmez ve SMS gönderildikten sonra silinir.
+              </span>
+            </label>
+          )}
 
           {hata && <div className="v-hata">{hata}</div>}
           <button type="submit" className="v-buton" disabled={gonderiliyor}>

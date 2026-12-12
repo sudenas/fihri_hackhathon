@@ -20,6 +20,13 @@ npm run dev                 # http://localhost:5173
 | `VITE_HARITA_MERKEZI` | Vatandaş haritasının açılış noktası (`enlem,boylam`), demo ilçesi Karabük |
 | `VITE_PANEL_ANAHTARI` | İsteğe bağlı, yalnızca kendi bilgisayarında. Boşsa panel, backend 401 dönünce anahtarı sorar. |
 
+**Öncelik adları:** API'deki P1/P2/P3 panelde **Acil müdahale** (75–100), **Öncelikli** (50–74), **Planlı** (0–49) olarak gösterilir (`src/sabitler.js > SEVIYE`).
+
+**Düzeltildi akışı** (backend uçları için issue'ya bakın; sahte modda tam çalışır):
+- İş emri kartında **✓ Düzeltildi olarak işaretle** → onay + isteğe bağlı not → `POST /panel/kume/{id}/cozuldu`. İş kapanır, **Açık işler / ✓ Düzeltilenler** seçicisinde "Düzeltilenler"e geçer.
+- Vatandaş isteğe bağlı cep numarası bırakabilir (onay kutusu zorunlu). Düzeltilince "arıza giderildi" SMS'i kuyruğa alınır; panelde numara değil yalnız sayısı görünür, SMS sonrası numara silinir.
+- Aynı noktada aynı tür arıza son 14 günde düzeltildiyse vatandaşa sorulur: *"Fotoğrafı bu tarihten sonra mı çektiniz?"* (`durum: "onay_gerekli"` → `POST /ihbar/{no}/onay`). Evet → yeni iş, "🔁 yeniden bozuldu"; Hayır → iş açılmaz; Emin değilim → inceleme listesi.
+
 **İnceleme bekleyen** sekmesi (`GET /panel/inceleme`): fotoğrafta arıza tespit edilemeyen ya da kaydedilemeyen ihbarlar. Aciliyeti 11 ve üstü olan yeni bir ihbar gelince lacivert uyarı çıkar. Backend bu ucu desteklemiyorsa sekme gizlenir.
 **Sahte / tekrar ihbar rozetleri** (`ihbarlar[].sahte_kontrol`, `nlp/sahte_ihbar.py`): 📍 konum uyumsuz / doğrulandı / doğrulanamadı, 🔁 tekrar fotoğraf, 🕓 eski fotoğraf. Bilgi amaçlıdır; EXIF yoksa ihbar cezalandırılmaz.
 
