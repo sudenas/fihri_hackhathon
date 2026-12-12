@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS ihbarlar (
     aciliyet_puani      INTEGER NOT NULL DEFAULT 0,
     risk_ifadeleri      TEXT[] NOT NULL DEFAULT '{}',
     celiski             BOOLEAN NOT NULL DEFAULT FALSE,
+    celiski_aciklama    TEXT,                   -- Kişi 2: neden inceleme gerekli
+    derinlik            JSONB,                  -- Kişi 1: {"goreli","z_skoru","seviye","tahmini_derinlik_cm","alan_m2","malzeme_kg"}
     konum               GEOGRAPHY(Point, 4326) NOT NULL,
     olusturma_zamani    TIMESTAMPTZ NOT NULL DEFAULT now()
 );

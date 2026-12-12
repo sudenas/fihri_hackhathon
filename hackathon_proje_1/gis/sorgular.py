@@ -8,9 +8,9 @@ Dönen değerler doğrudan JSON'a çevrilebilir (zamanlar ISO 8601 metin).
 """
 import json
 
-try:
+if __package__:  # paket olarak yüklenince eksik bağımlılık gerçek adıyla görünsün (#6)
     from .veritabani import baglan
-except ImportError:  # gis/ içinden çalıştırılınca
+else:  # gis/ içinden çalıştırılınca
     from veritabani import baglan
 
 _KUME_ALANLARI = """
@@ -69,6 +69,7 @@ def kume_detay(kume_id):
             """
             SELECT id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani, tadilat_talimati,
                    hasar_siddeti_puani, aciliyet_puani, risk_ifadeleri, celiski,
+                   celiski_aciklama, derinlik,
                    ST_Y(konum::geometry) AS enlem, ST_X(konum::geometry) AS boylam, olusturma_zamani
             FROM ihbarlar WHERE kume_id = %s ORDER BY olusturma_zamani, id
             """,

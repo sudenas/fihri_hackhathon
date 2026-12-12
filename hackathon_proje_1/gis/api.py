@@ -16,11 +16,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-try:
+if __package__:  # paket olarak yüklenince eksik bağımlılık gerçek adıyla görünsün (#6)
     from .kumeleme import kaydet_ve_kumele
     from .sorgular import kritik_noktalar, kume_detay, kumeleri_listele
     from .yogun_bolgeler import yogun_bolgeler
-except ImportError:  # gis/ içinden çalıştırılınca (uvicorn api:app)
+else:  # gis/ içinden çalıştırılınca (uvicorn api:app)
     from kumeleme import kaydet_ve_kumele
     from sorgular import kritik_noktalar, kume_detay, kumeleri_listele
     from yogun_bolgeler import yogun_bolgeler
@@ -45,6 +45,8 @@ class IhbarGirdi(BaseModel):
     aciliyet_puani: int = Field(0, ge=0, le=15, description="BERTurk aciliyet puanı")
     risk_ifadeleri: list[str] = []
     celiski: bool = Field(False, description="Fotoğraf ile metin çelişiyor mu")
+    celiski_aciklama: Optional[str] = Field(None, description="Çelişkinin nedeni (Kişi 2)")
+    derinlik: Optional[dict] = Field(None, description="Göreli derinlik + malzeme tahmini (Kişi 1)")
 
     model_config = {"json_schema_extra": {"example": {
         "sinif": "cukur_derin_cokme", "enlem": 41.2089, "boylam": 32.6190,

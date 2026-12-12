@@ -113,11 +113,13 @@ def ihbar_olustur(foto: UploadFile = File(...),
         ihbar = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
                  "aciklama": aciklama, "foto_url": foto_url,
                  "sinif": ana["sinif"], "ana_kategori": ana["ana_kategori"], "birim": ana["birim"],
-                 "guven": ana["guven"], "bbox": ana["bbox"], "goruntu_boyutu": g["boyut"],
+                 "guven": ana["guven"], "bbox": ana["bbox"], "alan_orani": ana["alan_orani"],
+                 "goruntu_boyutu": g["boyut"],
                  "hasar_siddeti_puani": ana["hasar_siddeti_puani"],
                  "aninda_bildirim": ana["aninda_bildirim"],
                  "tadilat_talimati": ana.get("tadilat_talimati"), "derinlik": ana.get("derinlik"),
-                 "aciliyet_puani": a["aciliyet_puani"], "celiski": a["celiski"],
+                 "aciliyet_puani": a["aciliyet_puani"], "risk_ifadeleri": a.get("risk_ifadeleri", []),
+                 "celiski": a["celiski"],
                  "celiski_aciklama": a.get("celiski_aciklama", "")}
         kume = moduller.kaydet_ve_kumele(ihbar)
 
