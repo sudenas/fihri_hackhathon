@@ -118,8 +118,11 @@ def tekrar_puani(bildirim_sayisi):
     return min(25, max(0, (bildirim_sayisi - 1) * 5))
 
 
-def oncelik_seviyesi(skor):
-    return "P1" if skor >= 75 else "P2" if skor >= 50 else "P3"
+def oncelik_seviyesi(skor, sinif=None):
+    """P1 >= 75, P2 50-74, P3 < 50. HER_ZAMAN_BILDIR sınıfları en az P2 (#20): anında bildirim
+    giden bir iş panelde "Planlı" görünmesin."""
+    seviye = "P1" if skor >= 75 else "P2" if skor >= 50 else "P3"
+    return "P2" if seviye == "P3" and sinif in HER_ZAMAN_BILDIR else seviye
 
 
 def _oncelik_guncelle(cur, kume_id):
@@ -132,7 +135,7 @@ def _oncelik_guncelle(cur, kume_id):
     sinif, n, hasar, yakinlik, aciliyet = cur.fetchone()
     skor = (min(40, max(0, hasar)) + tekrar_puani(n)
             + min(20, max(0, yakinlik)) + min(15, max(0, aciliyet)))
-    seviye = oncelik_seviyesi(skor)
+    seviye = oncelik_seviyesi(skor, sinif)
     cur.execute(
         "UPDATE kumeler SET oncelik_skoru = %s, oncelik_seviyesi = %s WHERE id = %s",
         (skor, seviye, kume_id),

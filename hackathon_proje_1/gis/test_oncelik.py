@@ -23,6 +23,11 @@ for n, beklenen in [(1, 0), (2, 5), (4, 15), (6, 25), (50, 25)]:
     kontrol(f"tekrar_puani({n})", tekrar_puani(n) == beklenen, tekrar_puani(n))
 for skor, beklenen in [(75, "P1"), (74, "P2"), (50, "P2"), (49, "P3")]:
     kontrol(f"oncelik_seviyesi({skor})", oncelik_seviyesi(skor) == beklenen, oncelik_seviyesi(skor))
+# #20: anında bildirim giden sınıflar en az P2
+for skor, sinif, beklenen in [(38, "cukur_derin_cokme", "P2"), (40, "elektrik_arizasi", "P2"),
+                              (80, "elektrik_arizasi", "P1"), (30, "su_arizasi", "P3")]:
+    kontrol(f"oncelik_seviyesi({skor}, {sinif})", oncelik_seviyesi(skor, sinif) == beklenen,
+            oncelik_seviyesi(skor, sinif))
 
 # 1) Yüzeysel çukur: 10 + 0 + 0 + 3 = 13 -> P3, bildirim yok
 s = kaydet_ve_kumele(dict(sinif="cukur_yuzeysel", enlem=ENLEM, boylam=BOYLAM,
@@ -53,12 +58,12 @@ with baglan() as conn, conn.cursor() as cur:
 conn.close()
 kontrol("Skor kümeye yazıldı", db == (78, "P1"), db)
 
-# 4) Düşük skorlu elektrik arızası yine de bildirim gönderir
+# 4) Düşük skorlu elektrik arızası yine de bildirim gönderir; seviyesi en az P2 (#20)
 s = kaydet_ve_kumele(dict(sinif="elektrik_arizasi", enlem=ENLEM + 100 * METRE_ENLEM, boylam=BOYLAM,
                           hasar_siddeti_puani=15, aciliyet_puani=5, aciklama="TEST: 4"))
 kume_idler.append(s["kume_id"])
-kontrol("Elektrik 20 / P3 ama bildirim var",
-        (s["oncelik_skoru"], s["oncelik_seviyesi"], s["bildirim_gonder"]) == (20, "P3", True),
+kontrol("Elektrik 20 / P2 (taban) ve bildirim var",
+        (s["oncelik_skoru"], s["oncelik_seviyesi"], s["bildirim_gonder"]) == (20, "P2", True),
         (s["oncelik_skoru"], s["oncelik_seviyesi"], s["bildirim_gonder"]))
 
 # Sözleşme anahtarları
