@@ -3,9 +3,10 @@
 // LOGO: Belediyenin izinli logosunu public/kurum/logo.svg (ya da logo.png) olarak koyun; uygulama
 // kendiliğinden kullanır. Dosya yoksa nötr bir monogram gösterilir. Resmi logo bu repoya izinsiz eklenmemeli.
 //
-// RENKLER: Aşağıdakiler Karabük'ün demir-çelik ve orman kimliğinden esinlenen TASLAK renklerdir;
-// belediyenin resmi kurumsal kimlik renkleri değildir. Resmi kodlar gelince yalnızca `renk` değişir.
-// Öncelik renkleri (P1 kırmızı / P2 turuncu / P3 sarı) anlamlıdır, temadan bağımsız kalır (sabitler.js).
+// RENKLER: public/kurum/logo.png'den ölçüldü (mavi #2050a0, kırmızı #e01020, dişli grisi #d0d0d0).
+// Ana renk, beyaz yazı okunsun diye logo mavisinin bir ton koyusu. Kırmızı yalnız ince şeritte kullanılır;
+// öncelik renkleri (P1 kırmızı / P2 turuncu / P3 sarı) anlamlıdır, temadan bağımsız kalır (sabitler.js).
+// Belediyenin kurumsal kimlik kılavuzundaki resmi kodlar gelince yalnızca `renk` değişir.
 
 export const KURUM = {
   ad: 'Karabük Belediyesi',
@@ -15,13 +16,14 @@ export const KURUM = {
   logolar: ['/kurum/logo.svg', '/kurum/logo.png'],
   prototipNotu: 'Hackathon prototipi. Resmi bir belediye hizmeti değildir.',
   renk: {
-    ana: '#16324f',        // çelik laciverti: üst çubuk, birincil düğmeler
-    anaAcik: '#24507a',    // hover / ikincil vurgu
-    anaZemin: '#e7eef6',   // seçili satır, aktif sekme zemini
-    vurgu: '#2f7d5b',      // orman yeşili: başarı, "iletildi"
+    ana: '#1a3f7c',        // logo mavisinin koyusu: üst çubuk, birincil düğmeler
+    anaAcik: '#2050a0',    // logo mavisi: hover, kök neden halkası
+    anaZemin: '#e8eef8',   // seçili satır, bilgi kutuları
+    serit: '#e01020',      // logo kırmızısı: yalnız üst çubuğun alt şeridi
+    vurgu: '#2e7d55',      // yeşil: başarı, "iletildi", aktif sekme çizgisi
     vurguZemin: '#e6f3ec',
-    celik: '#5b6b7b',      // ikincil metin
-    zemin: '#f3f5f7',
+    celik: '#5d6b7a',      // dişli grisinin koyusu: ikincil metin
+    zemin: '#f2f4f7',
   },
 };
 
@@ -32,6 +34,7 @@ export function temayiUygula() {
   kok.setProperty('--ana', r.ana);
   kok.setProperty('--ana-acik', r.anaAcik);
   kok.setProperty('--ana-zemin', r.anaZemin);
+  kok.setProperty('--serit', r.serit);
   kok.setProperty('--vurgu', r.vurgu);
   kok.setProperty('--vurgu-zemin', r.vurguZemin);
   kok.setProperty('--soluk', r.celik);
