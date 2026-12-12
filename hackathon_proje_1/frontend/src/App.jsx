@@ -9,6 +9,8 @@ import IsListesi from './components/IsListesi';
 import IsEmriKarti from './components/IsEmriKarti';
 import BildirimUyarisi from './components/BildirimUyarisi';
 import HataSiniri from './components/HataSiniri';
+import KurumLogosu from './components/KurumLogosu';
+import { KURUM } from './kurum';
 
 const YENILEME_MS = 5000;
 
@@ -115,7 +117,11 @@ export default function App() {
     <div className="uygulama">
       <header className="ust">
         <div className="logo">
-          <b>Altyapı Arıza Paneli</b>
+          <KurumLogosu boyut={38} acik />
+          <div className="logo-metin">
+            <b>{KURUM.ad}</b>
+            <span>Altyapı Arıza Paneli</span>
+          </div>
           {MOCK ? (
             <button className="mod sahte" onClick={sahteVeriyiSifirla} title="Tıkla: sahte veriyi başa döndür">
               SAHTE VERİ ↺

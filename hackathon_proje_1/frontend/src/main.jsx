@@ -4,9 +4,13 @@ import 'leaflet/dist/leaflet.css'
 import './index.css'
 import App from './App.jsx'
 import VatandasApp from './vatandas/VatandasApp.jsx'
+import { KURUM, temayiUygula } from './kurum.js'
+
+temayiUygula()
 
 // İki ayrı uygulama: /vatandas → ihbar gönderme, diğer her yol → belediye paneli.
 const vatandas = window.location.pathname.startsWith('/vatandas')
+document.title = vatandas ? `Arıza Bildir · ${KURUM.ad}` : `Altyapı Arıza Paneli · ${KURUM.ad}`
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

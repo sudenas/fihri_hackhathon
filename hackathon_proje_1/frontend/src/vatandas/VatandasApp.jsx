@@ -7,6 +7,8 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { postIhbar, HARITA_MERKEZI } from '../api';
+import { KURUM } from '../kurum';
+import KurumLogosu from '../components/KurumLogosu';
 import './vatandas.css';
 
 const pin = L.icon({
@@ -93,8 +95,12 @@ export default function VatandasApp() {
   return (
     <div className="v-sayfa">
       <header className="v-ust">
-        <b>Arıza Bildir</b>
-        <span>Yol, su, elektrik ve kaldırım arızalarını belediyeye iletin</span>
+        <KurumLogosu boyut={44} acik />
+        <div>
+          <span className="v-kurum">{KURUM.ad}</span>
+          <b>Arıza Bildir</b>
+          <span>Yol, su, elektrik ve kaldırım arızalarını iletin</span>
+        </div>
       </header>
 
       {sonuc ? (
@@ -132,6 +138,7 @@ export default function VatandasApp() {
           </button>
         </form>
       )}
+      <footer className="v-alt">{KURUM.prototipNotu}</footer>
     </div>
   );
 }
