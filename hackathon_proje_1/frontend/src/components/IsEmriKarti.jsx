@@ -1,14 +1,23 @@
-import { useState } from 'react';
-import { fotoAdresi } from '../api';
+import { useEffect, useState } from 'react';
+import { fotoGetir } from '../api';
 import { SEVIYE_RENK, sinifAdi } from '../sabitler';
 
 // Fotoğraf + tespit kutuları. bbox piksel cinsinden [x1,y1,x2,y2]; görüntünün gerçek boyutuna göre yüzdeye çevrilir.
+// Fotoğraf /panel/foto üzerinden başlıkla çekilir (fotoGetir -> blob URL).
 function FotoKutulu({ url, tespitler }) {
   const [boyut, setBoyut] = useState(null);
   const [bozuk, setBozuk] = useState(false);
-  const adres = fotoAdresi(url);
-  if (!adres) return <div className="foto-yok">Fotoğraf yok</div>;
-  if (bozuk) return <div className="foto-yok">Fotoğraf yüklenemedi<br /><small>{adres}</small></div>;
+  const [adres, setAdres] = useState(null);
+
+  useEffect(() => {
+    let iptal = false;
+    fotoGetir(url).then((a) => !iptal && setAdres(a)).catch(() => !iptal && setBozuk(true));
+    return () => { iptal = true; };
+  }, [url]);
+
+  if (!url) return <div className="foto-yok">Fotoğraf yok</div>;
+  if (bozuk) return <div className="foto-yok">Fotoğraf yüklenemedi<br /><small>{url.slice(0, 80)}</small></div>;
+  if (!adres) return <div className="foto-yok">Fotoğraf yükleniyor…</div>;
   return (
     <div className="foto-kap">
       <img
@@ -36,6 +45,12 @@ function FotoKutulu({ url, tespitler }) {
       })}
     </div>
   );
+}
+
+function zamanYaz(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
 function Satir({ etiket, children }) {
@@ -84,7 +99,7 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
       <FotoKutulu key={kume.foto_url || 'yok'} url={kume.foto_url} tespitler={tespitler} />
 
       <div className="bolum">
-        <Satir etiket="Bildiren vatandaş">{kume.bildirim_sayisi} kişi{kume.yeni_mi === false && ' (mevcut kümeye eklendi)'}</Satir>
+        <Satir etiket="Bildiren vatandaş">{kume.bildirim_sayisi} kişi</Satir>
         <Satir etiket="Tadilat talimatı">{ana.tadilat_talimati || '—'}</Satir>
         {ana.derinlik && (
           <Satir etiket="Derinlik / malzeme">
@@ -111,7 +126,19 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
         </div>
       )}
 
-      {kume.aciklama && (
+      {kume.ihbarlar?.length > 0 ? (
+        <div className="bolum">
+          <div className="bolum-baslik">Vatandaş bildirimleri ({kume.ihbarlar.length})</div>
+          <ul className="ihbar-gecmisi">
+            {[...kume.ihbarlar].reverse().map((i, n) => (
+              <li key={i.id ?? n}>
+                <span className="zaman">{zamanYaz(i.olusturma_zamani)}</span>
+                <span>“{i.aciklama || '—'}”{i.celiski && <b className="celiski-isaret"> ⚠ çelişki</b>}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : kume.aciklama && (
         <div className="bolum">
           <div className="bolum-baslik">Vatandaş açıklaması</div>
           <p className="aciklama">“{kume.aciklama}”</p>

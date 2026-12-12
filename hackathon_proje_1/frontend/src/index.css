@@ -105,6 +105,14 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 .cubuk { height: 8px; background: var(--zemin); border-radius: 4px; overflow: hidden; }
 .cubuk div { height: 100%; }
 .aciklama { margin: 0; font-style: italic; }
+.ihbar-gecmisi { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ihbar-gecmisi li { display: grid; grid-template-columns: 78px 1fr; gap: 8px; font-size: 13px; }
+.ihbar-gecmisi .zaman { color: var(--soluk); font-size: 12px; }
+.celiski-isaret { color: #a64b00; font-weight: 600; }
+.hata-siniri { flex: 1; padding: 20px; color: #b71c1c; background: #fdecea; display: flex; flex-direction: column; gap: 6px; }
+.hata-siniri small { color: var(--soluk); }
+.anahtar-form { display: flex; gap: 6px; align-items: center; }
+.anahtar-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--cizgi); border-radius: 6px; width: 170px; }
 .kart-dipnot { margin: 12px 16px 0; font-size: 11px; color: var(--soluk); }
 
 /* Bildirim uyarısı */

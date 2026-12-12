@@ -28,6 +28,7 @@
   width: 64px; height: 64px; border-radius: 50%; background: #2e7d32; color: #fff; font-size: 34px;
   display: flex; align-items: center; justify-content: center; margin: 0 auto 10px;
 }
+.v-tik.inceleme { background: #f57c00; }
 .v-sonuc h2 { margin: 6px 0; }
 .v-bilgi { text-align: left; background: #f4f6f8; border-radius: 12px; padding: 6px 14px; margin: 18px 0 12px; }
 .v-bilgi div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e2e6ea; }

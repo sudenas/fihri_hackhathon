@@ -1,225 +1,29 @@
 [
   {
-    "kume_id": 1,
+    "id": 1,
+    "kategori": "cukur",
     "sinif": "cukur_derin_cokme",
     "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.98712,
-    "boylam": 29.02541,
-    "bildirim_sayisi": 6,
-    "oncelik_skoru": 90,
-    "oncelik_seviyesi": "P1",
-    "bildirim_gonder": true,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 38,
-      "tekrar": 25,
-      "kritik_yakinlik": 15,
-      "aciliyet": 12
-    },
-    "kritik_yakinlik_puani": 15,
-    "kritik_nokta": "Moda İlkokulu · 40 m",
-    "kok_neden_uyarilari": [
-      "Önce SKİ kontrolü: 12 m yakında açık su arızası (Küme #2)"
-    ],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
-      {
-        "sinif": "cukur_derin_cokme",
-        "guven": 0.69,
-        "bbox": [
-          210,
-          250,
-          430,
-          380
-        ],
-        "alan_orani": 0.0931,
-        "tadilat_talimati": "Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt",
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 38,
-        "derinlik": {
-          "goreli": 0.71,
-          "seviye": "derin",
-          "malzeme_kg": 120
-        }
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 12,
-      "risk_ifadeleri": [
-        "okul önü",
-        "araç battı"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Okulun önündeki çukura araç battı, çok derin.",
-    "son_bildirim": "2026-12-12T06:00:00.000Z"
-  },
-  {
-    "kume_id": 2,
-    "sinif": "su_arizasi",
-    "birim": "Su ve Kanalizasyon İdaresi",
-    "enlem": 40.98722,
-    "boylam": 29.02548,
-    "bildirim_sayisi": 3,
-    "oncelik_skoru": 74,
-    "oncelik_seviyesi": "P2",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 34,
-      "tekrar": 15,
-      "kritik_yakinlik": 15,
-      "aciliyet": 10
-    },
-    "kritik_yakinlik_puani": 15,
-    "kritik_nokta": "Moda İlkokulu · 50 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/su.svg",
-    "tespitler": [
-      {
-        "sinif": "su_arizasi",
-        "guven": 0.76,
-        "bbox": [
-          180,
-          220,
-          470,
-          400
-        ],
-        "alan_orani": 0.1699,
-        "birim": "Su ve Kanalizasyon İdaresi",
-        "hasar_siddeti_puani": 34
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 10,
-      "risk_ifadeleri": [
-        "su fışkırıyor"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Yoldan sürekli su fışkırıyor, asfalt çöküyor.",
-    "son_bildirim": "2026-12-12T07:13:00.000Z"
-  },
-  {
-    "kume_id": 3,
-    "sinif": "elektrik_arizasi",
-    "birim": "Elektrik / Aydınlatma Birimi",
-    "enlem": 40.99263,
-    "boylam": 29.03112,
+    "enlem": 41.20435,
+    "boylam": 32.6271,
     "bildirim_sayisi": 2,
-    "oncelik_skoru": 82,
+    "hasar_siddeti_puani": 38,
+    "aciliyet_puani": 13,
+    "kritik_yakinlik_puani": 20,
+    "oncelik_skoru": 76,
     "oncelik_seviyesi": "P1",
-    "bildirim_gonder": true,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 40,
-      "tekrar": 10,
-      "kritik_yakinlik": 18,
-      "aciliyet": 14
-    },
-    "kritik_yakinlik_puani": 18,
-    "kritik_nokta": "Kadıköy Devlet Hastanesi · 90 m",
+    "tadilat_talimati": "Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt",
     "kok_neden_uyarilari": [],
-    "foto_url": "/mock/elektrik.svg",
-    "tespitler": [
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T06:00:00.000Z",
+    "guncelleme_zamani": "2026-12-12T06:30:00.000Z",
+    "kume_id": 1,
+    "ihbarlar": [
       {
-        "sinif": "elektrik_arizasi",
-        "guven": 0.83,
-        "bbox": [
-          270,
-          60,
-          380,
-          300
-        ],
-        "alan_orani": 0.0859,
-        "birim": "Elektrik / Aydınlatma Birimi",
-        "hasar_siddeti_puani": 40
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 14,
-      "risk_ifadeleri": [
-        "kıvılcım",
-        "açık kablo"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Direkten kıvılcım çıkıyor, açık kablo sarkıyor.",
-    "son_bildirim": "2026-12-12T08:26:00.000Z"
-  },
-  {
-    "kume_id": 4,
-    "sinif": "cukur_orta",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.99051,
-    "boylam": 29.0228,
-    "bildirim_sayisi": 4,
-    "oncelik_skoru": 59,
-    "oncelik_seviyesi": "P2",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 25,
-      "tekrar": 20,
-      "kritik_yakinlik": 8,
-      "aciliyet": 6
-    },
-    "kritik_yakinlik_puani": 8,
-    "kritik_nokta": "Ana yol · 30 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
-      {
-        "sinif": "cukur_orta",
-        "guven": 0.9,
-        "bbox": [
-          210,
-          250,
-          430,
-          380
-        ],
-        "alan_orani": 0.0931,
-        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 25,
-        "derinlik": {
-          "goreli": 0.46,
-          "seviye": "orta",
-          "malzeme_kg": 55
-        }
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 6,
-      "risk_ifadeleri": [],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Ana caddede büyük çukur, araçlar sert iniyor.",
-    "son_bildirim": "2026-12-12T09:39:00.000Z"
-  },
-  {
-    "kume_id": 5,
-    "sinif": "cukur_orta",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.99482,
-    "boylam": 29.02655,
-    "bildirim_sayisi": 1,
-    "oncelik_skoru": 42,
-    "oncelik_seviyesi": "P3",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 25,
-      "tekrar": 0,
-      "kritik_yakinlik": 12,
-      "aciliyet": 5
-    },
-    "kritik_yakinlik_puani": 12,
-    "kritik_nokta": "Ana yol · 60 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
-      {
-        "sinif": "cukur_orta",
+        "id": 100,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Hastane girişinde yol çöktü, ambulans zor geçiyor.",
+        "sinif": "cukur_derin_cokme",
         "guven": 0.67,
         "bbox": [
           210,
@@ -228,50 +32,86 @@
           380
         ],
         "alan_orani": 0.0931,
-        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 25,
+        "tadilat_talimati": "Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt",
+        "hasar_siddeti_puani": 38,
+        "aciliyet_puani": 13,
+        "risk_ifadeleri": [
+          "hastane",
+          "acil"
+        ],
+        "celiski": false,
+        "enlem": 41.20435,
+        "boylam": 32.6271,
+        "olusturma_zamani": "2026-12-12T06:00:00.000Z",
         "derinlik": {
-          "goreli": 0.46,
-          "seviye": "orta",
-          "malzeme_kg": 55
+          "goreli": 0.71,
+          "seviye": "derin",
+          "malzeme_kg": 120
+        }
+      },
+      {
+        "id": 101,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Hastane önünde çok derin çukur.",
+        "sinif": "cukur_derin_cokme",
+        "guven": 0.7,
+        "bbox": [
+          214,
+          250,
+          434,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt",
+        "hasar_siddeti_puani": 38,
+        "aciliyet_puani": 9,
+        "risk_ifadeleri": [
+          "hastane"
+        ],
+        "celiski": false,
+        "enlem": 41.20438,
+        "boylam": 32.62708,
+        "olusturma_zamani": "2026-12-12T06:30:00.000Z",
+        "derinlik": {
+          "goreli": 0.71,
+          "seviye": "derin",
+          "malzeme_kg": 120
         }
       }
     ],
-    "aciliyet": {
-      "aciliyet_puani": 5,
-      "risk_ifadeleri": [
-        "kıvılcım"
-      ],
-      "celiski": true,
-      "celiski_aciklama": "Açıklama elektrik arızası anlatıyor, fotoğrafta çukur tespit edildi. İnceleme gerekli."
-    },
-    "aciklama": "Direkte kıvılcım var, çok tehlikeli.",
-    "son_bildirim": "2026-12-12T10:52:00.000Z"
+    "en_yakin_kritik_nokta": {
+      "tur": "hastane",
+      "ad": "KBÜ Eğitim ve Araştırma Hastanesi",
+      "mesafe_m": 35
+    }
   },
   {
-    "kume_id": 6,
-    "sinif": "cukur_yuzeysel",
+    "id": 2,
+    "kategori": "cukur",
+    "sinif": "cukur_orta",
     "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.98455,
-    "boylam": 29.0338,
-    "bildirim_sayisi": 2,
-    "oncelik_skoru": 27,
-    "oncelik_seviyesi": "P3",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 15,
-      "tekrar": 5,
-      "kritik_yakinlik": 4,
-      "aciliyet": 3
-    },
-    "kritik_yakinlik_puani": 4,
-    "kritik_nokta": "—",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
+    "enlem": 41.20112,
+    "boylam": 32.6229,
+    "bildirim_sayisi": 5,
+    "hasar_siddeti_puani": 25,
+    "aciliyet_puani": 8,
+    "kritik_yakinlik_puani": 10,
+    "oncelik_skoru": 63,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+    "kok_neden_uyarilari": [
+      "Önce SKİ kontrolü: 12 m yakında açık su arızası (küme 3)"
+    ],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T07:11:00.000Z",
+    "guncelleme_zamani": "2026-12-12T09:11:00.000Z",
+    "kume_id": 2,
+    "ihbarlar": [
       {
-        "sinif": "cukur_yuzeysel",
+        "id": 102,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Atatürk Bulvarı'nda büyük çukur.",
+        "sinif": "cukur_orta",
         "guven": 0.74,
         "bbox": [
           210,
@@ -280,424 +120,285 @@
           380
         ],
         "alan_orani": 0.0931,
-        "tadilat_talimati": "Soğuk Asfalt Yaması",
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 15,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 4,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.20112,
+        "boylam": 32.6229,
+        "olusturma_zamani": "2026-12-12T07:11:00.000Z",
         "derinlik": {
-          "goreli": 0.22,
-          "seviye": "yuzeysel",
-          "malzeme_kg": 15
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
         }
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 3,
-      "risk_ifadeleri": [],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Sokakta küçük bir çukur var.",
-    "son_bildirim": "2026-12-12T11:05:00.000Z"
-  },
-  {
-    "kume_id": 7,
-    "sinif": "cukur_yuzeysel",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.9962,
-    "boylam": 29.0359,
-    "bildirim_sayisi": 1,
-    "oncelik_skoru": 27,
-    "oncelik_seviyesi": "P3",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 15,
-      "tekrar": 0,
-      "kritik_yakinlik": 10,
-      "aciliyet": 2
-    },
-    "kritik_yakinlik_puani": 10,
-    "kritik_nokta": "Ana yol · 80 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
+      },
       {
-        "sinif": "cukur_yuzeysel",
-        "guven": 0.81,
-        "bbox": [
-          210,
-          250,
-          430,
-          380
-        ],
-        "alan_orani": 0.0931,
-        "tadilat_talimati": "Soğuk Asfalt Yaması",
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 15,
-        "derinlik": {
-          "goreli": 0.22,
-          "seviye": "yuzeysel",
-          "malzeme_kg": 15
-        }
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 2,
-      "risk_ifadeleri": [],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Asfalt hafif bozulmuş.",
-    "son_bildirim": "2026-12-12T12:18:00.000Z"
-  },
-  {
-    "kume_id": 8,
-    "sinif": "kaldirim_tabela_hasari",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.9899,
-    "boylam": 29.0341,
-    "bildirim_sayisi": 3,
-    "oncelik_skoru": 51,
-    "oncelik_seviyesi": "P2",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 18,
-      "tekrar": 15,
-      "kritik_yakinlik": 12,
-      "aciliyet": 6
-    },
-    "kritik_yakinlik_puani": 12,
-    "kritik_nokta": "Moda Ortaokulu · 70 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/kaldirim.svg",
-    "tespitler": [
-      {
-        "sinif": "kaldirim_tabela_hasari",
-        "guven": 0.88,
-        "bbox": [
-          150,
-          260,
-          500,
-          420
-        ],
-        "alan_orani": 0.1823,
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 18
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 6,
-      "risk_ifadeleri": [
-        "yaşlı düştü"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Kaldırım taşları kırık, yaşlı düştü.",
-    "son_bildirim": "2026-12-12T13:31:00.000Z"
-  },
-  {
-    "kume_id": 9,
-    "sinif": "kaldirim_tabela_hasari",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.9832,
-    "boylam": 29.0279,
-    "bildirim_sayisi": 1,
-    "oncelik_skoru": 23,
-    "oncelik_seviyesi": "P3",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 18,
-      "tekrar": 0,
-      "kritik_yakinlik": 3,
-      "aciliyet": 2
-    },
-    "kritik_yakinlik_puani": 3,
-    "kritik_nokta": "—",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/kaldirim.svg",
-    "tespitler": [
-      {
-        "sinif": "kaldirim_tabela_hasari",
-        "guven": 0.65,
-        "bbox": [
-          150,
-          260,
-          500,
-          420
-        ],
-        "alan_orani": 0.1823,
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 18
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 2,
-      "risk_ifadeleri": [],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Trafik tabelası eğilmiş.",
-    "son_bildirim": "2026-12-12T06:44:00.000Z"
-  },
-  {
-    "kume_id": 10,
-    "sinif": "su_arizasi",
-    "birim": "Su ve Kanalizasyon İdaresi",
-    "enlem": 40.9938,
-    "boylam": 29.0215,
-    "bildirim_sayisi": 5,
-    "oncelik_skoru": 74,
-    "oncelik_seviyesi": "P2",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 34,
-      "tekrar": 25,
-      "kritik_yakinlik": 6,
-      "aciliyet": 9
-    },
-    "kritik_yakinlik_puani": 6,
-    "kritik_nokta": "—",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/su.svg",
-    "tespitler": [
-      {
-        "sinif": "su_arizasi",
-        "guven": 0.72,
-        "bbox": [
-          180,
-          220,
-          470,
-          400
-        ],
-        "alan_orani": 0.1699,
-        "birim": "Su ve Kanalizasyon İdaresi",
-        "hasar_siddeti_puani": 34
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 9,
-      "risk_ifadeleri": [
-        "su taşıyor"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Mazgal taşıyor, yol göle döndü.",
-    "son_bildirim": "2026-12-12T07:57:00.000Z"
-  },
-  {
-    "kume_id": 11,
-    "sinif": "su_arizasi",
-    "birim": "Su ve Kanalizasyon İdaresi",
-    "enlem": 40.9861,
-    "boylam": 29.0376,
-    "bildirim_sayisi": 1,
-    "oncelik_skoru": 54,
-    "oncelik_seviyesi": "P2",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 34,
-      "tekrar": 0,
-      "kritik_yakinlik": 16,
-      "aciliyet": 4
-    },
-    "kritik_yakinlik_puani": 16,
-    "kritik_nokta": "İtfaiye Moda Grubu · 60 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/su.svg",
-    "tespitler": [
-      {
-        "sinif": "su_arizasi",
-        "guven": 0.79,
-        "bbox": [
-          180,
-          220,
-          470,
-          400
-        ],
-        "alan_orani": 0.1699,
-        "birim": "Su ve Kanalizasyon İdaresi",
-        "hasar_siddeti_puani": 34
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 4,
-      "risk_ifadeleri": [],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Kaldırımdan su sızıyor.",
-    "son_bildirim": "2026-12-12T08:10:00.000Z"
-  },
-  {
-    "kume_id": 12,
-    "sinif": "elektrik_arizasi",
-    "birim": "Elektrik / Aydınlatma Birimi",
-    "enlem": 40.9825,
-    "boylam": 29.032,
-    "bildirim_sayisi": 1,
-    "oncelik_skoru": 53,
-    "oncelik_seviyesi": "P2",
-    "bildirim_gonder": true,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 40,
-      "tekrar": 0,
-      "kritik_yakinlik": 5,
-      "aciliyet": 8
-    },
-    "kritik_yakinlik_puani": 5,
-    "kritik_nokta": "—",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/elektrik.svg",
-    "tespitler": [
-      {
-        "sinif": "elektrik_arizasi",
-        "guven": 0.86,
-        "bbox": [
-          270,
-          60,
-          380,
-          300
-        ],
-        "alan_orani": 0.0859,
-        "birim": "Elektrik / Aydınlatma Birimi",
-        "hasar_siddeti_puani": 40
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 8,
-      "risk_ifadeleri": [
-        "karanlık"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Sokak lambası yanmıyor, gece karanlık.",
-    "son_bildirim": "2026-12-12T09:23:00.000Z"
-  },
-  {
-    "kume_id": 13,
-    "sinif": "elektrik_arizasi",
-    "birim": "Elektrik / Aydınlatma Birimi",
-    "enlem": 40.9971,
-    "boylam": 29.0292,
-    "bildirim_sayisi": 4,
-    "oncelik_skoru": 83,
-    "oncelik_seviyesi": "P1",
-    "bildirim_gonder": true,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 40,
-      "tekrar": 20,
-      "kritik_yakinlik": 12,
-      "aciliyet": 11
-    },
-    "kritik_yakinlik_puani": 12,
-    "kritik_nokta": "Ana yol · 25 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/elektrik.svg",
-    "tespitler": [
-      {
-        "sinif": "elektrik_arizasi",
-        "guven": 0.63,
-        "bbox": [
-          270,
-          60,
-          380,
-          300
-        ],
-        "alan_orani": 0.0859,
-        "birim": "Elektrik / Aydınlatma Birimi",
-        "hasar_siddeti_puani": 40
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 11,
-      "risk_ifadeleri": [
-        "açık kablo"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Trafo kutusunun kapağı açık, kablolar görünüyor.",
-    "son_bildirim": "2026-12-12T10:36:00.000Z"
-  },
-  {
-    "kume_id": 14,
-    "sinif": "cukur_derin_cokme",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.9919,
-    "boylam": 29.0305,
-    "bildirim_sayisi": 2,
-    "oncelik_skoru": 76,
-    "oncelik_seviyesi": "P1",
-    "bildirim_gonder": true,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 38,
-      "tekrar": 5,
-      "kritik_yakinlik": 20,
-      "aciliyet": 13
-    },
-    "kritik_yakinlik_puani": 20,
-    "kritik_nokta": "Kadıköy Devlet Hastanesi · 35 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
-      {
-        "sinif": "cukur_derin_cokme",
-        "guven": 0.7,
-        "bbox": [
-          210,
-          250,
-          430,
-          380
-        ],
-        "alan_orani": 0.0931,
-        "tadilat_talimati": "Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt",
-        "birim": "Fen İşleri Müdürlüğü",
-        "hasar_siddeti_puani": 38,
-        "derinlik": {
-          "goreli": 0.71,
-          "seviye": "derin",
-          "malzeme_kg": 120
-        }
-      }
-    ],
-    "aciliyet": {
-      "aciliyet_puani": 13,
-      "risk_ifadeleri": [
-        "hastane önü",
-        "ambulans"
-      ],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Hastane girişinde yol çöktü, ambulans zor geçiyor.",
-    "son_bildirim": "2026-12-12T11:49:00.000Z"
-  },
-  {
-    "kume_id": 15,
-    "sinif": "cukur_orta",
-    "birim": "Fen İşleri Müdürlüğü",
-    "enlem": 40.99062,
-    "boylam": 29.02295,
-    "bildirim_sayisi": 2,
-    "oncelik_skoru": 42,
-    "oncelik_seviyesi": "P3",
-    "bildirim_gonder": false,
-    "skor_bilesenleri": {
-      "hasar_siddeti": 25,
-      "tekrar": 5,
-      "kritik_yakinlik": 8,
-      "aciliyet": 4
-    },
-    "kritik_yakinlik_puani": 8,
-    "kritik_nokta": "Ana yol · 35 m",
-    "kok_neden_uyarilari": [],
-    "foto_url": "/mock/cukur.svg",
-    "tespitler": [
-      {
+        "id": 103,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Bulvarda araçlar çukura giriyor.",
         "sinif": "cukur_orta",
         "guven": 0.77,
+        "bbox": [
+          214,
+          250,
+          434,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 8,
+        "risk_ifadeleri": [
+          "kaza"
+        ],
+        "celiski": false,
+        "enlem": 41.20115,
+        "boylam": 32.62288,
+        "olusturma_zamani": "2026-12-12T07:41:00.000Z",
+        "derinlik": {
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
+        }
+      },
+      {
+        "id": 104,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Çukur her gün büyüyor.",
+        "sinif": "cukur_orta",
+        "guven": 0.8,
+        "bbox": [
+          218,
+          250,
+          438,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 3,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.20118,
+        "boylam": 32.62286,
+        "olusturma_zamani": "2026-12-12T08:11:00.000Z",
+        "derinlik": {
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
+        }
+      },
+      {
+        "id": 105,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Gece görünmüyor, tehlikeli.",
+        "sinif": "cukur_orta",
+        "guven": 0.83,
+        "bbox": [
+          222,
+          250,
+          442,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 6,
+        "risk_ifadeleri": [
+          "gece"
+        ],
+        "celiski": false,
+        "enlem": 41.20121,
+        "boylam": 32.62284,
+        "olusturma_zamani": "2026-12-12T08:41:00.000Z",
+        "derinlik": {
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
+        }
+      },
+      {
+        "id": 106,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Aynı çukur, hâlâ duruyor.",
+        "sinif": "cukur_orta",
+        "guven": 0.86,
+        "bbox": [
+          226,
+          250,
+          446,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 2,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.20124,
+        "boylam": 32.62282,
+        "olusturma_zamani": "2026-12-12T09:11:00.000Z",
+        "derinlik": {
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
+        }
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 3,
+    "kategori": "su",
+    "sinif": "su_arizasi",
+    "birim": "Su ve Kanalizasyon İdaresi",
+    "enlem": 41.20121,
+    "boylam": 32.62298,
+    "bildirim_sayisi": 2,
+    "hasar_siddeti_puani": 34,
+    "aciliyet_puani": 9,
+    "kritik_yakinlik_puani": 10,
+    "oncelik_skoru": 58,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T08:22:00.000Z",
+    "guncelleme_zamani": "2026-12-12T08:52:00.000Z",
+    "kume_id": 3,
+    "ihbarlar": [
+      {
+        "id": 107,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Bulvarda yoldan su fışkırıyor.",
+        "sinif": "su_arizasi",
+        "guven": 0.81,
+        "bbox": [
+          180,
+          220,
+          470,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 9,
+        "risk_ifadeleri": [
+          "su fışkır"
+        ],
+        "celiski": false,
+        "enlem": 41.20121,
+        "boylam": 32.62298,
+        "olusturma_zamani": "2026-12-12T08:22:00.000Z"
+      },
+      {
+        "id": 108,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Boru patlamış galiba.",
+        "sinif": "su_arizasi",
+        "guven": 0.84,
+        "bbox": [
+          184,
+          220,
+          474,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 6,
+        "risk_ifadeleri": [
+          "patla"
+        ],
+        "celiski": false,
+        "enlem": 41.20124,
+        "boylam": 32.62296,
+        "olusturma_zamani": "2026-12-12T08:52:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 4,
+    "kategori": "elektrik",
+    "sinif": "elektrik_arizasi",
+    "birim": "Elektrik / Aydınlatma Birimi",
+    "enlem": 41.2078,
+    "boylam": 32.6189,
+    "bildirim_sayisi": 1,
+    "hasar_siddeti_puani": 40,
+    "aciliyet_puani": 15,
+    "kritik_yakinlik_puani": 15,
+    "oncelik_skoru": 70,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T09:33:00.000Z",
+    "guncelleme_zamani": "2026-12-12T09:33:00.000Z",
+    "kume_id": 4,
+    "ihbarlar": [
+      {
+        "id": 109,
+        "foto_yolu": "/mock/elektrik.svg",
+        "aciklama": "Okulun yanındaki direkten kıvılcım çıkıyor, kablo sarkıyor.",
+        "sinif": "elektrik_arizasi",
+        "guven": 0.88,
+        "bbox": [
+          270,
+          60,
+          380,
+          300
+        ],
+        "alan_orani": 0.0859,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 40,
+        "aciliyet_puani": 15,
+        "risk_ifadeleri": [
+          "kıvılcım",
+          "kablo sark",
+          "okul"
+        ],
+        "celiski": false,
+        "enlem": 41.2078,
+        "boylam": 32.6189,
+        "olusturma_zamani": "2026-12-12T09:33:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": {
+      "tur": "okul",
+      "ad": "Karabük Anadolu Lisesi",
+      "mesafe_m": 90
+    }
+  },
+  {
+    "id": 5,
+    "kategori": "cukur",
+    "sinif": "cukur_orta",
+    "birim": "Fen İşleri Müdürlüğü",
+    "enlem": 41.2101,
+    "boylam": 32.6312,
+    "bildirim_sayisi": 1,
+    "hasar_siddeti_puani": 25,
+    "aciliyet_puani": 6,
+    "kritik_yakinlik_puani": 5,
+    "oncelik_skoru": 36,
+    "oncelik_seviyesi": "P3",
+    "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T10:44:00.000Z",
+    "guncelleme_zamani": "2026-12-12T10:44:00.000Z",
+    "kume_id": 5,
+    "ihbarlar": [
+      {
+        "id": 110,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Direkte kıvılcım var, çok tehlikeli.",
+        "sinif": "cukur_orta",
+        "guven": 0.62,
         "bbox": [
           210,
           250,
@@ -706,8 +407,15 @@
         ],
         "alan_orani": 0.0931,
         "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
-        "birim": "Fen İşleri Müdürlüğü",
         "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 6,
+        "risk_ifadeleri": [
+          "kıvılcım"
+        ],
+        "celiski": true,
+        "enlem": 41.2101,
+        "boylam": 32.6312,
+        "olusturma_zamani": "2026-12-12T10:44:00.000Z",
         "derinlik": {
           "goreli": 0.46,
           "seviye": "orta",
@@ -715,13 +423,610 @@
         }
       }
     ],
-    "aciliyet": {
-      "aciliyet_puani": 4,
-      "risk_ifadeleri": [],
-      "celiski": false,
-      "celiski_aciklama": ""
-    },
-    "aciklama": "Aynı caddede ikinci çukur.",
-    "son_bildirim": "2026-12-12T12:02:00.000Z"
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 6,
+    "kategori": "cukur",
+    "sinif": "cukur_yuzeysel",
+    "birim": "Fen İşleri Müdürlüğü",
+    "enlem": 41.1987,
+    "boylam": 32.6154,
+    "bildirim_sayisi": 2,
+    "hasar_siddeti_puani": 15,
+    "aciliyet_puani": 0,
+    "kritik_yakinlik_puani": 0,
+    "oncelik_skoru": 20,
+    "oncelik_seviyesi": "P3",
+    "tadilat_talimati": "Soğuk Asfalt Yaması",
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T11:55:00.000Z",
+    "guncelleme_zamani": "2026-12-12T12:25:00.000Z",
+    "kume_id": 6,
+    "ihbarlar": [
+      {
+        "id": 111,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Sokakta küçük bir çukur var.",
+        "sinif": "cukur_yuzeysel",
+        "guven": 0.69,
+        "bbox": [
+          210,
+          250,
+          430,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Soğuk Asfalt Yaması",
+        "hasar_siddeti_puani": 15,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.1987,
+        "boylam": 32.6154,
+        "olusturma_zamani": "2026-12-12T11:55:00.000Z",
+        "derinlik": {
+          "goreli": 0.22,
+          "seviye": "yuzeysel",
+          "malzeme_kg": 15
+        }
+      },
+      {
+        "id": 112,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Asfalt hafif bozulmuş.",
+        "sinif": "cukur_yuzeysel",
+        "guven": 0.72,
+        "bbox": [
+          214,
+          250,
+          434,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Soğuk Asfalt Yaması",
+        "hasar_siddeti_puani": 15,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.19873,
+        "boylam": 32.61538,
+        "olusturma_zamani": "2026-12-12T12:25:00.000Z",
+        "derinlik": {
+          "goreli": 0.22,
+          "seviye": "yuzeysel",
+          "malzeme_kg": 15
+        }
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 7,
+    "kategori": "kaldirim_tabela",
+    "sinif": "kaldirim_tabela_hasari",
+    "birim": "Fen İşleri Müdürlüğü",
+    "enlem": 41.2056,
+    "boylam": 32.6248,
+    "bildirim_sayisi": 3,
+    "hasar_siddeti_puani": 18,
+    "aciliyet_puani": 7,
+    "kritik_yakinlik_puani": 15,
+    "oncelik_skoru": 50,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T12:06:00.000Z",
+    "guncelleme_zamani": "2026-12-12T13:06:00.000Z",
+    "kume_id": 7,
+    "ihbarlar": [
+      {
+        "id": 113,
+        "foto_yolu": "/mock/kaldirim.svg",
+        "aciklama": "Kaldırım taşları kırık, yaşlı bir teyze düştü.",
+        "sinif": "kaldirim_tabela_hasari",
+        "guven": 0.76,
+        "bbox": [
+          150,
+          260,
+          500,
+          420
+        ],
+        "alan_orani": 0.1823,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 18,
+        "aciliyet_puani": 7,
+        "risk_ifadeleri": [
+          "düştü",
+          "yaşlı"
+        ],
+        "celiski": false,
+        "enlem": 41.2056,
+        "boylam": 32.6248,
+        "olusturma_zamani": "2026-12-12T12:06:00.000Z"
+      },
+      {
+        "id": 114,
+        "foto_yolu": "/mock/kaldirim.svg",
+        "aciklama": "Okul önü kaldırımı kırık.",
+        "sinif": "kaldirim_tabela_hasari",
+        "guven": 0.79,
+        "bbox": [
+          154,
+          260,
+          504,
+          420
+        ],
+        "alan_orani": 0.1823,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 18,
+        "aciliyet_puani": 3,
+        "risk_ifadeleri": [
+          "okul"
+        ],
+        "celiski": false,
+        "enlem": 41.20563,
+        "boylam": 32.62478,
+        "olusturma_zamani": "2026-12-12T12:36:00.000Z"
+      },
+      {
+        "id": 115,
+        "foto_yolu": "/mock/kaldirim.svg",
+        "aciklama": "Çocuklar takılıp düşüyor.",
+        "sinif": "kaldirim_tabela_hasari",
+        "guven": 0.82,
+        "bbox": [
+          158,
+          260,
+          508,
+          420
+        ],
+        "alan_orani": 0.1823,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 18,
+        "aciliyet_puani": 7,
+        "risk_ifadeleri": [
+          "çocuk",
+          "düştü"
+        ],
+        "celiski": false,
+        "enlem": 41.20566,
+        "boylam": 32.62476,
+        "olusturma_zamani": "2026-12-12T13:06:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": {
+      "tur": "okul",
+      "ad": "Atatürk İlkokulu",
+      "mesafe_m": 120
+    }
+  },
+  {
+    "id": 8,
+    "kategori": "kaldirim_tabela",
+    "sinif": "kaldirim_tabela_hasari",
+    "birim": "Fen İşleri Müdürlüğü",
+    "enlem": 41.1965,
+    "boylam": 32.6295,
+    "bildirim_sayisi": 1,
+    "hasar_siddeti_puani": 18,
+    "aciliyet_puani": 0,
+    "kritik_yakinlik_puani": 0,
+    "oncelik_skoru": 18,
+    "oncelik_seviyesi": "P3",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T06:17:00.000Z",
+    "guncelleme_zamani": "2026-12-12T06:17:00.000Z",
+    "kume_id": 8,
+    "ihbarlar": [
+      {
+        "id": 116,
+        "foto_yolu": "/mock/kaldirim.svg",
+        "aciklama": "Trafik tabelası eğilmiş.",
+        "sinif": "kaldirim_tabela_hasari",
+        "guven": 0.83,
+        "bbox": [
+          150,
+          260,
+          500,
+          420
+        ],
+        "alan_orani": 0.1823,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 18,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.1965,
+        "boylam": 32.6295,
+        "olusturma_zamani": "2026-12-12T06:17:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 9,
+    "kategori": "su",
+    "sinif": "su_arizasi",
+    "birim": "Su ve Kanalizasyon İdaresi",
+    "enlem": 41.2124,
+    "boylam": 32.6204,
+    "bildirim_sayisi": 4,
+    "hasar_siddeti_puani": 34,
+    "aciliyet_puani": 4,
+    "kritik_yakinlik_puani": 5,
+    "oncelik_skoru": 58,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T07:28:00.000Z",
+    "guncelleme_zamani": "2026-12-12T08:58:00.000Z",
+    "kume_id": 9,
+    "ihbarlar": [
+      {
+        "id": 117,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Mazgal taşıyor, yol göle döndü.",
+        "sinif": "su_arizasi",
+        "guven": 0.9,
+        "bbox": [
+          180,
+          220,
+          470,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 4,
+        "risk_ifadeleri": [
+          "taşkın"
+        ],
+        "celiski": false,
+        "enlem": 41.2124,
+        "boylam": 32.6204,
+        "olusturma_zamani": "2026-12-12T07:28:00.000Z"
+      },
+      {
+        "id": 118,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Su bastı, geçilmiyor.",
+        "sinif": "su_arizasi",
+        "guven": 0.6,
+        "bbox": [
+          184,
+          220,
+          474,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 4,
+        "risk_ifadeleri": [
+          "su bastı"
+        ],
+        "celiski": false,
+        "enlem": 41.21243,
+        "boylam": 32.62038,
+        "olusturma_zamani": "2026-12-12T07:58:00.000Z"
+      },
+      {
+        "id": 119,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Hâlâ taşıyor.",
+        "sinif": "su_arizasi",
+        "guven": 0.63,
+        "bbox": [
+          188,
+          220,
+          478,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.21246,
+        "boylam": 32.62036,
+        "olusturma_zamani": "2026-12-12T08:28:00.000Z"
+      },
+      {
+        "id": 120,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Kanalizasyon kokusu da var.",
+        "sinif": "su_arizasi",
+        "guven": 0.66,
+        "bbox": [
+          192,
+          220,
+          482,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.21249,
+        "boylam": 32.62034,
+        "olusturma_zamani": "2026-12-12T08:58:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 10,
+    "kategori": "su",
+    "sinif": "su_arizasi",
+    "birim": "Su ve Kanalizasyon İdaresi",
+    "enlem": 41.2029,
+    "boylam": 32.6348,
+    "bildirim_sayisi": 1,
+    "hasar_siddeti_puani": 34,
+    "aciliyet_puani": 0,
+    "kritik_yakinlik_puani": 15,
+    "oncelik_skoru": 49,
+    "oncelik_seviyesi": "P3",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T08:39:00.000Z",
+    "guncelleme_zamani": "2026-12-12T08:39:00.000Z",
+    "kume_id": 10,
+    "ihbarlar": [
+      {
+        "id": 121,
+        "foto_yolu": "/mock/su.svg",
+        "aciklama": "Kaldırımdan su sızıyor.",
+        "sinif": "su_arizasi",
+        "guven": 0.64,
+        "bbox": [
+          180,
+          220,
+          470,
+          400
+        ],
+        "alan_orani": 0.1699,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 34,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.2029,
+        "boylam": 32.6348,
+        "olusturma_zamani": "2026-12-12T08:39:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": {
+      "tur": "okul",
+      "ad": "Cumhuriyet Ortaokulu",
+      "mesafe_m": 140
+    }
+  },
+  {
+    "id": 11,
+    "kategori": "elektrik",
+    "sinif": "elektrik_arizasi",
+    "birim": "Elektrik / Aydınlatma Birimi",
+    "enlem": 41.1994,
+    "boylam": 32.6211,
+    "bildirim_sayisi": 1,
+    "hasar_siddeti_puani": 40,
+    "aciliyet_puani": 2,
+    "kritik_yakinlik_puani": 10,
+    "oncelik_skoru": 52,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T09:50:00.000Z",
+    "guncelleme_zamani": "2026-12-12T09:50:00.000Z",
+    "kume_id": 11,
+    "ihbarlar": [
+      {
+        "id": 122,
+        "foto_yolu": "/mock/elektrik.svg",
+        "aciklama": "Sokak lambası yanmıyor, gece karanlık.",
+        "sinif": "elektrik_arizasi",
+        "guven": 0.71,
+        "bbox": [
+          270,
+          60,
+          380,
+          300
+        ],
+        "alan_orani": 0.0859,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 40,
+        "aciliyet_puani": 2,
+        "risk_ifadeleri": [
+          "gece"
+        ],
+        "celiski": false,
+        "enlem": 41.1994,
+        "boylam": 32.6211,
+        "olusturma_zamani": "2026-12-12T09:50:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 12,
+    "kategori": "elektrik",
+    "sinif": "elektrik_arizasi",
+    "birim": "Elektrik / Aydınlatma Birimi",
+    "enlem": 41.2146,
+    "boylam": 32.6276,
+    "bildirim_sayisi": 3,
+    "hasar_siddeti_puani": 40,
+    "aciliyet_puani": 6,
+    "kritik_yakinlik_puani": 5,
+    "oncelik_skoru": 61,
+    "oncelik_seviyesi": "P2",
+    "tadilat_talimati": null,
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T10:01:00.000Z",
+    "guncelleme_zamani": "2026-12-12T11:01:00.000Z",
+    "kume_id": 12,
+    "ihbarlar": [
+      {
+        "id": 123,
+        "foto_yolu": "/mock/elektrik.svg",
+        "aciklama": "Trafo kutusunun kapağı açık, kablolar görünüyor.",
+        "sinif": "elektrik_arizasi",
+        "guven": 0.78,
+        "bbox": [
+          270,
+          60,
+          380,
+          300
+        ],
+        "alan_orani": 0.0859,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 40,
+        "aciliyet_puani": 6,
+        "risk_ifadeleri": [
+          "açık kablo"
+        ],
+        "celiski": false,
+        "enlem": 41.2146,
+        "boylam": 32.6276,
+        "olusturma_zamani": "2026-12-12T10:01:00.000Z"
+      },
+      {
+        "id": 124,
+        "foto_yolu": "/mock/elektrik.svg",
+        "aciklama": "Trafo açık, çocuklar oynuyor.",
+        "sinif": "elektrik_arizasi",
+        "guven": 0.81,
+        "bbox": [
+          274,
+          60,
+          384,
+          300
+        ],
+        "alan_orani": 0.0859,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 40,
+        "aciliyet_puani": 3,
+        "risk_ifadeleri": [
+          "çocuk"
+        ],
+        "celiski": false,
+        "enlem": 41.21463,
+        "boylam": 32.62758,
+        "olusturma_zamani": "2026-12-12T10:31:00.000Z"
+      },
+      {
+        "id": 125,
+        "foto_yolu": "/mock/elektrik.svg",
+        "aciklama": "Kapak hâlâ açık.",
+        "sinif": "elektrik_arizasi",
+        "guven": 0.84,
+        "bbox": [
+          278,
+          60,
+          388,
+          300
+        ],
+        "alan_orani": 0.0859,
+        "tadilat_talimati": null,
+        "hasar_siddeti_puani": 40,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.21466,
+        "boylam": 32.62756,
+        "olusturma_zamani": "2026-12-12T11:01:00.000Z"
+      }
+    ],
+    "en_yakin_kritik_nokta": null
+  },
+  {
+    "id": 13,
+    "kategori": "cukur",
+    "sinif": "cukur_orta",
+    "birim": "Fen İşleri Müdürlüğü",
+    "enlem": 41.20125,
+    "boylam": 32.6234,
+    "bildirim_sayisi": 2,
+    "hasar_siddeti_puani": 25,
+    "aciliyet_puani": 0,
+    "kritik_yakinlik_puani": 10,
+    "oncelik_skoru": 40,
+    "oncelik_seviyesi": "P3",
+    "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+    "kok_neden_uyarilari": [],
+    "durum": "acik",
+    "olusturma_zamani": "2026-12-12T11:12:00.000Z",
+    "guncelleme_zamani": "2026-12-12T11:42:00.000Z",
+    "kume_id": 13,
+    "ihbarlar": [
+      {
+        "id": 126,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Bulvarda ikinci çukur.",
+        "sinif": "cukur_orta",
+        "guven": 0.85,
+        "bbox": [
+          210,
+          250,
+          430,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.20125,
+        "boylam": 32.6234,
+        "olusturma_zamani": "2026-12-12T11:12:00.000Z",
+        "derinlik": {
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
+        }
+      },
+      {
+        "id": 127,
+        "foto_yolu": "/mock/cukur.svg",
+        "aciklama": "Yanındaki çukur da büyüdü.",
+        "sinif": "cukur_orta",
+        "guven": 0.88,
+        "bbox": [
+          214,
+          250,
+          434,
+          380
+        ],
+        "alan_orani": 0.0931,
+        "tadilat_talimati": "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+        "hasar_siddeti_puani": 25,
+        "aciliyet_puani": 0,
+        "risk_ifadeleri": [],
+        "celiski": false,
+        "enlem": 41.20128,
+        "boylam": 32.62338,
+        "olusturma_zamani": "2026-12-12T11:42:00.000Z",
+        "derinlik": {
+          "goreli": 0.46,
+          "seviye": "orta",
+          "malzeme_kg": 55
+        }
+      }
+    ],
+    "en_yakin_kritik_nokta": null
   }
 ]

@@ -1,11 +1,12 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getKume, getKumeler, mockSifirla, MOCK, API_URL } from './api';
+import { getKume, getKumeler, mockSifirla, panelAnahtariKaydet, YetkiHatasi, MOCK, API_URL } from './api';
 import { BIRIMLER, SEVIYE_RENK } from './sabitler';
 import OncelikHaritasi from './components/OncelikHaritasi';
 import IsListesi from './components/IsListesi';
 import IsEmriKarti from './components/IsEmriKarti';
 import BildirimUyarisi from './components/BildirimUyarisi';
+import HataSiniri from './components/HataSiniri';
 
 const YENILEME_MS = 5000;
 
@@ -18,6 +19,8 @@ export default function App() {
   const [detay, setDetay] = useState(null);
   const [uyari, setUyari] = useState(null);
   const [sonGuncelleme, setSonGuncelleme] = useState(null);
+  const [anahtarGerekli, setAnahtarGerekli] = useState(false);
+  const [anahtarGirdi, setAnahtarGirdi] = useState('');
   const bilinen = useRef(null); // kume_id -> bildirim_sayisi (yeni ihbarı yakalamak için)
 
   // Tüm kümeleri düzenli aralıkla çek; birim filtresi istemcide yapılır,
@@ -35,8 +38,10 @@ export default function App() {
       setTumKumeler(liste);
       setSonGuncelleme(new Date());
       setHata('');
+      setAnahtarGerekli(false);
     } catch (e) {
       setHata(e.message);
+      if (e instanceof YetkiHatasi) setAnahtarGerekli(true);
     } finally {
       setYukleniyor(false);
     }
@@ -109,6 +114,18 @@ export default function App() {
             </button>
           ))}
         </nav>
+        {anahtarGerekli && (
+          <form
+            className="anahtar-form"
+            onSubmit={(e) => { e.preventDefault(); panelAnahtariKaydet(anahtarGirdi.trim()); setAnahtarGirdi(''); yenile(); }}
+          >
+            <input
+              type="password" placeholder="Panel anahtarı" value={anahtarGirdi} autoComplete="off"
+              onChange={(e) => setAnahtarGirdi(e.target.value)}
+            />
+            <button type="submit">Giriş</button>
+          </form>
+        )}
         <div className="guncelleme" title={`Her ${YENILEME_MS / 1000} sn yenilenir`}>
           <i className={hata ? 'kopuk' : 'bagli'} />
           {sonGuncelleme ? `Güncellendi ${sonGuncelleme.toLocaleTimeString('tr-TR')}` : 'Bağlanıyor…'}
@@ -127,14 +144,20 @@ export default function App() {
             ))}
           </div>
           <div className="liste-baslik">İş listesi · öncelik sırası</div>
-          <IsListesi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} yukleniyor={yukleniyor} hata={hata} />
+          <HataSiniri ad="İş listesi" anahtar={sonGuncelleme?.getTime()}>
+            <IsListesi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} yukleniyor={yukleniyor} hata={hata} />
+          </HataSiniri>
         </aside>
 
-        <OncelikHaritasi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} sekme={birim} />
+        <HataSiniri ad="Harita" anahtar={sonGuncelleme?.getTime()}>
+          <OncelikHaritasi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} sekme={birim} />
+        </HataSiniri>
 
         {detay && (
           <aside className="sag">
-            <IsEmriKarti kume={detay} onKapat={() => setSeciliId(null)} />
+            <HataSiniri ad="İş emri kartı" anahtar={detay.kume_id}>
+              <IsEmriKarti kume={detay} onKapat={() => setSeciliId(null)} />
+            </HataSiniri>
           </aside>
         )}
       </main>

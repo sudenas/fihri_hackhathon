@@ -7,7 +7,6 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { postIhbar, HARITA_MERKEZI } from '../api';
-import { sinifAdi } from '../sabitler';
 import './vatandas.css';
 
 const pin = L.icon({
@@ -22,32 +21,23 @@ function KonumSecici({ konum, setKonum }) {
   return konum ? <Marker position={konum} icon={pin} /> : null;
 }
 
+// Backend yanıtı (backend/app/main.py > ihbar_olustur):
+//   {ihbar_no, durum: "iletildi", kategori, birim, mesaj}  ya da  {ihbar_no, durum: "inceleme", mesaj}
 function Sonuc({ sonuc, onYeni }) {
-  const tespit = sonuc.analiz?.tespitler?.[0];
-  const kume = sonuc.kume || {};
+  const iletildi = sonuc.durum === 'iletildi';
   return (
     <div className="v-sonuc">
-      <div className="v-tik">✓</div>
+      <div className={`v-tik ${iletildi ? '' : 'inceleme'}`}>{iletildi ? '✓' : '…'}</div>
       <h2>İhbarınız alındı</h2>
-      <p className="v-soluk">Takip no: <b>#{sonuc.ihbar_id}</b></p>
+      <p className="v-soluk">Takip no: <b>{sonuc.ihbar_no}</b></p>
 
-      <div className="v-bilgi">
-        <div><span>Tespit edilen sorun</span><b>{tespit ? sinifAdi(tespit.sinif) : 'Belirlenemedi'}</b></div>
-        <div><span>Yönlendirilen birim</span><b>{kume.birim || '—'}</b></div>
-        {kume.yeni_mi === false && (
-          <div><span>Bu noktayı bildiren</span><b>{kume.bildirim_sayisi} kişi</b></div>
-        )}
-      </div>
-
-      {kume.yeni_mi === false && (
-        <p className="v-not">Bu sorun daha önce de bildirilmiş; ihbarınız aynı kayda eklendi ve önceliğini artırdı.</p>
+      {iletildi && (
+        <div className="v-bilgi">
+          <div><span>Tespit edilen sorun</span><b>{sonuc.kategori || '—'}</b></div>
+          <div><span>Yönlendirilen birim</span><b>{sonuc.birim || '—'}</b></div>
+        </div>
       )}
-      {sonuc.aciliyet?.celiski && (
-        <p className="v-not">Açıklamanız ile fotoğraf tam uyuşmuyor; ekiplerimiz yerinde kontrol edecek.</p>
-      )}
-      {!tespit && (
-        <p className="v-not">Fotoğrafta bir arıza tespit edilemedi; ihbarınız elle incelenecek.</p>
-      )}
+      {sonuc.mesaj && <p className="v-not">{sonuc.mesaj}</p>}
 
       <button className="v-buton" onClick={onYeni}>Yeni ihbar gönder</button>
     </div>
