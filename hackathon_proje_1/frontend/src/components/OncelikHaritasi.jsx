@@ -38,9 +38,16 @@ const kritikSimge = (tur) => (simgeOnbellek[tur] ??= L.divIcon({
 const halkalar = (g) => (g?.type === 'Polygon' ? g.coordinates : g?.type === 'MultiPolygon' ? g.coordinates.flat() : [])
   .map((h) => h.map(([b, e]) => [e, b]));
 
-export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme, bolgeler, kritikNoktalar }) {
+export default function OncelikHaritasi({
+  kumeler: hepsi, seciliId, onSec, sekme, bolgeler, kritikNoktalar, inceleme, seciliIhbarId, onIhbarSec,
+}) {
   const kumeler = useMemo(() => hepsi.filter(konumluMu), [hepsi]);
-  const secili = kumeler.find((k) => k.kume_id === seciliId);
+  const incelemeModu = Array.isArray(inceleme);
+  const incelemeNoktalari = useMemo(() => (inceleme || []).filter(konumluMu), [inceleme]);
+  const secili = incelemeModu
+    ? incelemeNoktalari.find((i) => i.ihbar_id === seciliIhbarId)
+    : kumeler.find((k) => k.kume_id === seciliId);
+  const sigdirilacak = incelemeModu && incelemeNoktalari.length ? incelemeNoktalari : kumeler;
   const noktalar = useMemo(
     () => (kritikNoktalar?.features || []).filter((f) => f.geometry?.type === 'Point' && f.properties?.tur !== 'ana_yol'),
     [kritikNoktalar],
@@ -54,7 +61,7 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <SinirlaraSigdir kumeler={kumeler} anahtar={sekme} />
+        <SinirlaraSigdir kumeler={sigdirilacak} anahtar={sekme} />
         <SeciliyeUc secili={secili} />
 
         <LayersControl position="topright">
@@ -98,16 +105,19 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
 
         {[...kumeler].reverse().map((k) => (
           <CircleMarker
-            key={k.kume_id}
+            key={`${incelemeModu ? 'soluk' : 'k'}-${k.kume_id}`}
             center={[k.enlem, k.boylam]}
             radius={yaricap(k.bildirim_sayisi)}
-            pathOptions={{
+            interactive={!incelemeModu}
+            pathOptions={incelemeModu ? {
+              color: '#fff', weight: 1, fillColor: SEVIYE_RENK[k.oncelik_seviyesi], fillOpacity: 0.18, opacity: 0.4,
+            } : {
               color: k.kume_id === seciliId ? '#111' : k.kok_neden_uyarilari?.length ? KURUM.renk.anaAcik : '#fff',
               weight: k.kume_id === seciliId ? 3 : k.kok_neden_uyarilari?.length ? 3 : 1.5,
               fillColor: SEVIYE_RENK[k.oncelik_seviyesi],
               fillOpacity: 0.85,
             }}
-            eventHandlers={{ click: () => onSec(k.kume_id) }}
+            eventHandlers={incelemeModu ? {} : { click: () => onSec(k.kume_id) }}
           >
             <Tooltip direction="top" offset={[0, -6]}>
               <b>#{k.kume_id} · {k.oncelik_seviyesi} · {k.oncelik_skoru}</b>
@@ -117,13 +127,35 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
             </Tooltip>
           </CircleMarker>
         ))}
+
+        {incelemeNoktalari.map((i) => {
+          const p = i.aciliyet?.aciliyet_puani ?? 0;
+          const sec = i.ihbar_id === seciliIhbarId;
+          return (
+            <CircleMarker
+              key={`i-${i.ihbar_id}`}
+              center={[i.enlem, i.boylam]}
+              radius={9}
+              pathOptions={{
+                color: sec ? '#111' : p >= 11 ? '#d32f2f' : '#455a64', weight: sec ? 3 : 2, dashArray: sec ? null : '3 3',
+                fillColor: '#90a4ae', fillOpacity: 0.9,
+              }}
+              eventHandlers={{ click: () => onIhbarSec?.(i.ihbar_id) }}
+            >
+              <Tooltip direction="top" offset={[0, -6]}>
+                <b>İnceleme bekliyor · aciliyet {p}/15</b><br />
+                “{(i.aciklama || '').slice(0, 60)}”
+              </Tooltip>
+            </CircleMarker>
+          );
+        })}
       </MapContainer>
       <div className="lejant">
         {Object.entries({ P1: '≥ 75', P2: '50–74', P3: '< 50' }).map(([p, a]) => (
           <span key={p}><i style={{ background: SEVIYE_RENK[p] }} />{p} {a}</span>
         ))}
         <span><i className="halka" />kök neden</span>
-        <span><i className="bolge" />yoğun bölge</span>
+        {incelemeModu ? <span><i className="inceleme-nokta" />inceleme bekleyen</span> : <span><i className="bolge" />yoğun bölge</span>}
         <span className="lejant-not">Daire büyüklüğü = bildirim sayısı</span>
       </div>
     </div>

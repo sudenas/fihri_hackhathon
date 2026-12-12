@@ -151,8 +151,12 @@ def main():
         s = istek(api, "/saglik")
         ok(f"aciliyet: {s.get('aciliyet_kaynak')} · gis: {s.get('gis_kaynak')} · "
            f"model: {s.get('model_var')} · derinlik: {s.get('derinlik_aktif')} · panel korumalı: {s.get('panel_korumali')}")
-        if s.get("gis_kaynak") == "sahte":
-            uyari("GIS sahte modülde: kümeler bellekte, sunucu kapanınca silinir (PostGIS açık mı?)")
+        if str(s.get("gis_kaynak", "")).startswith("sahte"):
+            uyari(f"GIS sahte modülde ({s.get('gis_kaynak')}): kümeler bellekte, sunucu kapanınca silinir (PostGIS açık mı?)")
+        if s.get("veritabani") is False:
+            uyari("veritabani: false → PostGIS'e ulaşılamıyor")
+        if s.get("sahte_ihbar_kontrolu") is False:
+            uyari("sahte ihbar kontrolü kapalı (nlp/sahte_ihbar.py yüklenemedi) → kartta konum/tekrar rozetleri olmaz")
         if s.get("panel_korumali") and not a.anahtar:
             uyari("panel korumalı ama --anahtar verilmedi; panel uçları 401 dönecek")
     except Exception as e:  # noqa: BLE001
@@ -230,6 +234,22 @@ def main():
             (ok if "404" in str(e) else uyari)(f"olmayan küme → {str(e)[:40]}")
     else:
         uyari("küme yok, atlandı" + (" (az önce gönderilen ihbar kümeye düşmedi mi?)" if yeni_no else ""))
+
+    print("\nGET /panel/inceleme  (kümeye düşmeyen ihbarlar)")
+    try:
+        v = istek(api, "/panel/inceleme", a.anahtar)
+        if not isinstance(v, list):
+            hata("dizi dönmeli → panelde 'İnceleme bekleyen' sekmesi boş")
+        else:
+            ok(f"{len(v)} ihbar inceleme bekliyor")
+            for i in v[:3]:
+                eksik = [x for x in ("ihbar_id", "zaman", "aciklama", "inceleme_nedeni", "aciliyet") if x not in i]
+                if eksik:
+                    uyari(f"inceleme {i.get('ihbar_id')}: eksik alan → {', '.join(eksik)}")
+                if not (sayi_mi(i.get("enlem")) and sayi_mi(i.get("boylam"))):
+                    uyari(f"inceleme {i.get('ihbar_id')}: konum yok → haritada görünmez")
+    except RuntimeError as e:
+        (uyari if "404" in str(e) else hata)(f"/panel/inceleme: {e} → panel sekmeyi gizler")
 
     print("\nHarita katmanları")
     for yol, ad in (("/panel/yogun-bolgeler", "yoğun bölgeler"), ("/panel/kritik-noktalar", "kritik noktalar")):

@@ -1,0 +1,15 @@
+// İnceleme bekleyen ihbarlar için ortak metinler ve biçimlendirme (GET /panel/inceleme > inceleme_nedeni).
+export const NEDEN_AD = {
+  tespit_yok: { kisa: 'Tespit yok', uzun: 'Fotoğrafta arıza otomatik tespit edilemedi. Fotoğrafa bakıp türünü ve birimini belirleyin.' },
+  kayit_hatasi: { kisa: 'Kayıt hatası', uzun: 'Arıza tespit edildi ama kümelemeye kaydedilemedi (veritabanı). Sistem yöneticisine iletin.' },
+};
+
+export function zamanOnce(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const dk = Math.round((Date.now() - d.getTime()) / 60000);
+  if (dk < 1) return 'az önce';
+  if (dk < 60) return `${dk} dk önce`;
+  if (dk < 24 * 60) return `${Math.floor(dk / 60)} sa önce`;
+  return d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}

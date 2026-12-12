@@ -51,6 +51,14 @@
           "alan_m2": 0.9,
           "malzeme_kg": 286,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 10,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       },
       {
@@ -84,6 +92,14 @@
           "alan_m2": 0.9,
           "malzeme_kg": 286,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 15,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       }
     ],
@@ -144,6 +160,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 17,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       },
       {
@@ -177,6 +201,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       },
       {
@@ -208,6 +240,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 27,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       },
       {
@@ -241,6 +281,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": true,
+          "foto_hash": "9f1e22a0c4b3d871"
         }
       },
       {
@@ -272,6 +320,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       }
     ],
@@ -319,7 +375,15 @@
         "celiski": false,
         "enlem": 41.20121,
         "boylam": 32.62298,
-        "olusturma_zamani": "2026-12-12T08:22:00.000Z"
+        "olusturma_zamani": "2026-12-12T08:22:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 108,
@@ -343,7 +407,15 @@
         "celiski": false,
         "enlem": 41.20124,
         "boylam": 32.62296,
-        "olusturma_zamani": "2026-12-12T08:52:00.000Z"
+        "olusturma_zamani": "2026-12-12T08:52:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 29,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": null
@@ -392,7 +464,15 @@
         "celiski": false,
         "enlem": 41.2078,
         "boylam": 32.6189,
-        "olusturma_zamani": "2026-12-12T09:33:00.000Z"
+        "olusturma_zamani": "2026-12-12T09:33:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 31,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": {
@@ -452,6 +532,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumsuz",
+          "exif_mesafe_m": 1840.2,
+          "foto_tarihi": "2025:03:02 09:14:51",
+          "eski_foto": true,
+          "tekrar_foto": false,
+          "foto_hash": "c3a1f0e29b7d4410"
         }
       }
     ],
@@ -506,6 +594,14 @@
           "alan_m2": 0.3,
           "malzeme_kg": 24,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       },
       {
@@ -537,6 +633,14 @@
           "alan_m2": 0.3,
           "malzeme_kg": 24,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 10,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       }
     ],
@@ -585,7 +689,15 @@
         "celiski": false,
         "enlem": 41.2056,
         "boylam": 32.6248,
-        "olusturma_zamani": "2026-12-12T12:06:00.000Z"
+        "olusturma_zamani": "2026-12-12T12:06:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 12,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 114,
@@ -609,7 +721,15 @@
         "celiski": false,
         "enlem": 41.20563,
         "boylam": 32.62478,
-        "olusturma_zamani": "2026-12-12T12:36:00.000Z"
+        "olusturma_zamani": "2026-12-12T12:36:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 17,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 115,
@@ -634,7 +754,15 @@
         "celiski": false,
         "enlem": 41.20566,
         "boylam": 32.62476,
-        "olusturma_zamani": "2026-12-12T13:06:00.000Z"
+        "olusturma_zamani": "2026-12-12T13:06:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": {
@@ -683,7 +811,15 @@
         "celiski": false,
         "enlem": 41.1965,
         "boylam": 32.6295,
-        "olusturma_zamani": "2026-12-12T06:17:00.000Z"
+        "olusturma_zamani": "2026-12-12T06:17:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 19,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": null
@@ -730,7 +866,15 @@
         "celiski": false,
         "enlem": 41.2124,
         "boylam": 32.6204,
-        "olusturma_zamani": "2026-12-12T07:28:00.000Z"
+        "olusturma_zamani": "2026-12-12T07:28:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 118,
@@ -754,7 +898,15 @@
         "celiski": false,
         "enlem": 41.21243,
         "boylam": 32.62038,
-        "olusturma_zamani": "2026-12-12T07:58:00.000Z"
+        "olusturma_zamani": "2026-12-12T07:58:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 31,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 119,
@@ -776,7 +928,15 @@
         "celiski": false,
         "enlem": 41.21246,
         "boylam": 32.62036,
-        "olusturma_zamani": "2026-12-12T08:28:00.000Z"
+        "olusturma_zamani": "2026-12-12T08:28:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 36,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 120,
@@ -798,7 +958,15 @@
         "celiski": false,
         "enlem": 41.21249,
         "boylam": 32.62034,
-        "olusturma_zamani": "2026-12-12T08:58:00.000Z"
+        "olusturma_zamani": "2026-12-12T08:58:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": null
@@ -843,7 +1011,15 @@
         "celiski": false,
         "enlem": 41.2029,
         "boylam": 32.6348,
-        "olusturma_zamani": "2026-12-12T08:39:00.000Z"
+        "olusturma_zamani": "2026-12-12T08:39:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 33,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": {
@@ -894,7 +1070,15 @@
         "celiski": false,
         "enlem": 41.1994,
         "boylam": 32.6211,
-        "olusturma_zamani": "2026-12-12T09:50:00.000Z"
+        "olusturma_zamani": "2026-12-12T09:50:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 40,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": null
@@ -941,7 +1125,15 @@
         "celiski": false,
         "enlem": 41.2146,
         "boylam": 32.6276,
-        "olusturma_zamani": "2026-12-12T10:01:00.000Z"
+        "olusturma_zamani": "2026-12-12T10:01:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "dogrulanamadi",
+          "exif_mesafe_m": null,
+          "foto_tarihi": null,
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 124,
@@ -965,7 +1157,15 @@
         "celiski": false,
         "enlem": 41.21463,
         "boylam": 32.62758,
-        "olusturma_zamani": "2026-12-12T10:31:00.000Z"
+        "olusturma_zamani": "2026-12-12T10:31:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 12,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       },
       {
         "id": 125,
@@ -987,7 +1187,15 @@
         "celiski": false,
         "enlem": 41.21466,
         "boylam": 32.62756,
-        "olusturma_zamani": "2026-12-12T11:01:00.000Z"
+        "olusturma_zamani": "2026-12-12T11:01:00.000Z",
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 17,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
+        }
       }
     ],
     "en_yakin_kritik_nokta": null
@@ -1041,6 +1249,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 14,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       },
       {
@@ -1072,6 +1288,14 @@
           "alan_m2": 0.6,
           "malzeme_kg": 95,
           "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
+        },
+        "sahte_kontrol": {
+          "konum_dogrulama": "uyumlu",
+          "exif_mesafe_m": 19,
+          "foto_tarihi": "2026:12:12 09:30:00",
+          "eski_foto": false,
+          "tekrar_foto": false,
+          "foto_hash": null
         }
       }
     ],

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fotoGetir } from '../api';
 import { SEVIYE_RENK, sinifAdi } from '../sabitler';
+import SahteRozetleri from './SahteRozetleri';
 
 // Fotoğraf + tespit kutuları. bbox piksel cinsinden [x1,y1,x2,y2]; görüntünün gerçek boyutuna göre yüzdeye çevrilir.
 // Fotoğraf /panel/foto üzerinden başlıkla çekilir (fotoGetir -> blob URL).
@@ -105,6 +106,11 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
         <div className="uyari turuncu">⚠ Metin–fotoğraf çelişkisi: {kume.aciliyet.celiski_aciklama || 'İnceleme gerekli'}</div>
       )}
       {kume.kok_neden_uyarilari?.map((u, i) => <div key={i} className="uyari mavi">🔧 {u}</div>)}
+      {kume.supheli_ihbar_sayisi > 0 && (
+        <div className="uyari turuncu">
+          🔍 {kume.supheli_ihbar_sayisi} bildirimde sahte/tekrar ihbar şüphesi (konum uyumsuz, eski ya da tekrar fotoğraf). Ayrıntı aşağıda.
+        </div>
+      )}
 
       <FotoKutulu key={kume.foto_url || 'yok'} url={kume.foto_url} tespitler={tespitler} />
 
@@ -143,7 +149,10 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
             {[...kume.ihbarlar].reverse().map((i, n) => (
               <li key={i.id ?? n}>
                 <span className="zaman">{zamanYaz(i.olusturma_zamani)}</span>
-                <span>“{i.aciklama || '—'}”{i.celiski && <b className="celiski-isaret"> ⚠ çelişki</b>}</span>
+                <span>
+                  “{i.aciklama || '—'}”{i.celiski && <b className="celiski-isaret"> ⚠ çelişki</b>}
+                  <SahteRozetleri kontrol={i.sahte_kontrol} />
+                </span>
               </li>
             ))}
           </ul>

@@ -132,6 +132,24 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 .ihbar-gecmisi li { display: grid; grid-template-columns: 78px 1fr; gap: 8px; font-size: 13px; }
 .ihbar-gecmisi .zaman { color: var(--soluk); font-size: 12px; }
 .celiski-isaret { color: #a64b00; font-weight: 600; }
+/* Sahte / tekrar ihbar rozetleri */
+.rozetler { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.srozet { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 10px; white-space: nowrap; cursor: help; }
+.srozet.uyari { background: #fff1e0; color: #a64b00; border: 1px solid #ffd3a1; }
+.srozet.iyi { background: var(--vurgu-zemin); color: var(--vurgu); }
+.srozet.bilgi { background: #eef1f4; color: var(--soluk); }
+
+/* İnceleme bekleyen görünümü */
+.sekmeler button.inceleme-sekme { margin-left: 10px; border-left: 1px solid rgba(255,255,255,.2); border-radius: 0 6px 6px 0; display: flex; align-items: center; gap: 6px; }
+.sayi-rozet { background: #fff; color: var(--ana); font-size: 11px; font-weight: 800; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
+.inceleme-baslik { display: flex; flex-direction: column; gap: 2px; padding-top: 14px; }
+.inceleme-baslik small { text-transform: none; letter-spacing: 0; font-size: 11px; }
+.rozet.gri { background: #78909c; font-size: 10px; }
+.inceleme-listesi .is-baslik { font-weight: 500; font-style: italic; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-listesi li.acil-kenar { box-shadow: inset 3px 0 0 #d32f2f; }
+.bildirim.inceleme { background: var(--ana); box-shadow: 0 6px 24px rgba(26,63,124,.45); animation: gir .3s ease-out; }
+.lejant i.inceleme-nokta { background: #90a4ae; border: 2px dashed #455a64; box-sizing: border-box; }
+
 .hata-siniri { flex: 1; padding: 20px; color: #b71c1c; background: #fdecea; display: flex; flex-direction: column; gap: 6px; }
 .hata-siniri small { color: var(--soluk); }
 .anahtar-form { display: flex; gap: 6px; align-items: center; }
