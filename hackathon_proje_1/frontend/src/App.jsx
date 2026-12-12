@@ -1,7 +1,7 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, kumeyiCoz, incelemeKarar, mockSifirla, panelAnahtariKaydet,
+  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, getIklim, kumeyiCoz, incelemeKarar, mockSifirla, panelAnahtariKaydet,
   YetkiHatasi, MOCK, API_URL,
 } from './api';
 import { BIRIMLER, SEVIYE, SEVIYE_RENK } from './sabitler';
@@ -13,6 +13,8 @@ import IncelemeKarti from './components/IncelemeKarti';
 import BildirimUyarisi from './components/BildirimUyarisi';
 import HataSiniri from './components/HataSiniri';
 import KurumLogosu from './components/KurumLogosu';
+import IklimKarti from './components/IklimKarti';
+import AnalizPaneli from './components/AnalizPaneli';
 import { KURUM } from './kurum';
 
 const YENILEME_MS = 5000;
@@ -38,6 +40,11 @@ export default function App() {
   const [durumFiltre, setDurumFiltre] = useState('acik'); // 'acik' | 'kapali' (düzeltilenler)
   const [kapaliKumeler, setKapaliKumeler] = useState([]);
   const [bilgi, setBilgi] = useState(null);  // kısa bilgi mesajı (toast)
+  const [iklim, setIklim] = useState(null);
+  const [iklimHata, setIklimHata] = useState('');
+  const [senaryo, setSenaryo] = useState(null); // 'saganak' = demo, gerçek tahmin değil
+  const [iklimYukleniyor, setIklimYukleniyor] = useState(false);
+  const [analizAcik, setAnalizAcik] = useState(false);
   const bilinen = useRef(null);          // kume_id -> bildirim_sayisi (yeni ihbarı yakalamak için)
   const bilinenInceleme = useRef(null);  // ihbar_id kümesi
 
@@ -103,6 +110,22 @@ export default function App() {
     getYogunBolgeler(birim).then((v) => !iptal && setBolgeler(v)).catch((e) => console.warn('[panel] yoğun bölgeler:', e.message));
     return () => { iptal = true; };
   }, [yetkili, birim, sonGuncelleme]);
+
+  // İklim riski (GET /panel/iklim): açılışta, senaryo değişince ve 10 dakikada bir. Hata paneli etkilemez.
+  useEffect(() => {
+    if (!yetkili) return;
+    let iptal = false;
+    const cek = () => {
+      setIklimYukleniyor(true);
+      getIklim(senaryo)
+        .then((v) => { if (!iptal) { setIklim(v); setIklimHata(''); } })
+        .catch((e) => { if (!iptal) setIklimHata(e.message); })
+        .finally(() => { if (!iptal) setIklimYukleniyor(false); });
+    };
+    cek();
+    const t = setInterval(cek, 10 * 60 * 1000);
+    return () => { iptal = true; clearInterval(t); };
+  }, [yetkili, senaryo]);
 
   // Düzeltilenler: yalnızca o görünüm açıkken çekilir.
   useEffect(() => {
@@ -239,6 +262,7 @@ export default function App() {
             <button type="submit">Giriş</button>
           </form>
         )}
+        <button className="analiz-dugme" onClick={() => setAnalizAcik(true)} disabled={!yetkili}>📊 Haftalık analiz</button>
         <div className="guncelleme" title={`Her ${YENILEME_MS / 1000} sn yenilenir`}>
           <i className={hata ? 'kopuk' : 'bagli'} />
           {sonGuncelleme ? `Güncellendi ${sonGuncelleme.toLocaleTimeString('tr-TR')}` : 'Bağlanıyor…'}
@@ -247,6 +271,7 @@ export default function App() {
 
       <BildirimUyarisi kume={uyari} onKapat={uyariyiKapat} onAc={uyariyiAc} />
       {!uyari && <BildirimUyarisi ihbar={incelemeUyari} onKapat={incelemeUyariKapat} onAc={incelemeUyariAc} />}
+      {analizAcik && <AnalizPaneli onKapat={() => setAnalizAcik(false)} />}
       {bilgi && <div className="toast" role="status" onClick={() => setBilgi(null)}>{bilgi}</div>}
 
       <main className="govde">
@@ -299,7 +324,13 @@ export default function App() {
             sekme={incelemeModu ? 'inceleme' : birim}
             bolgeler={incelemeModu ? null : bolgeler} kritikNoktalar={kritikNoktalar}
             inceleme={incelemeModu ? inceleme : null} seciliIhbarId={seciliIhbarId} onIhbarSec={setSeciliIhbarId}
-          />
+            selNoktalari={incelemeModu ? [] : (iklim?.sel?.oncelikli_noktalar || [])}
+          >
+            {!incelemeModu && (
+              <IklimKarti iklim={iklim} hata={iklimHata} senaryo={senaryo} onSenaryo={setSenaryo} yukleniyor={iklimYukleniyor}
+                onNoktaSec={(n) => { setDurumFiltre('acik'); setBirim(''); setSeciliId(n.kume_id); }} />
+            )}
+          </OncelikHaritasi>
         </HataSiniri>
 
         {incelemeModu ? (

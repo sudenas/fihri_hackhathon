@@ -23,6 +23,8 @@ export const SEVIYE = {
   P2: { ad: 'Öncelikli', kisa: 'Öncelikli', aciklama: 'Kısa sürede ele alınmalı', aralik: '50–74' },
   P3: { ad: 'Planlı', kisa: 'Planlı', aciklama: 'İş programına alınabilir', aralik: '0–49' },
 };
+// İklim riski seviyeleri (iklim/risk.py: dusuk | orta | yuksek)
+export const RISK_AD = { dusuk: 'Düşük', orta: 'Orta', yuksek: 'Yüksek' };
 export const seviyeAdi = (p) => SEVIYE[p]?.ad || p || '—';
 export const seviyeKisa = (p) => SEVIYE[p]?.kisa || p || '—';
 

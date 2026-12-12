@@ -59,6 +59,23 @@ function derinlikYaz(d) {
   return parca.filter(Boolean).join(' · ');
 }
 
+// gis/karbon.py > kume_karbonu çıktısı. Yaklaşık; soğuk asfalt katsayısı varsayım.
+const virgul = (v) => String(v).replace('.', ',');
+function KarbonBolumu({ k }) {
+  return (
+    <div className="bolum karbon">
+      <div className="bolum-baslik">🌱 Karbon (yaklaşık)</div>
+      <p>
+        Tahmini <b>{virgul(k.co2e_kg)} kg CO₂e</b> ({k.yontem === 'soguk' ? 'soğuk yama' : 'sıcak asfalt'}, ~{k.malzeme_kg} kg malzeme).
+        {k.erken_onarim_kazanci_kg > 0 && (
+          <> Beklerse derin çökmeye dönüşür: ~{virgul(k.beklerse_co2e_kg)} kg. <b>Şimdi onarmak {virgul(k.erken_onarim_kazanci_kg)} kg CO₂e tasarruf.</b></>
+        )}
+      </p>
+      <small>Ölçüm: {k.olcum}. {k.not}</small>
+    </div>
+  );
+}
+
 function zamanYaz(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -198,6 +215,8 @@ export default function IsEmriKarti({ kume, onKapat, onCoz, baslik = 'İş emri'
           <Satir etiket="Risk ifadeleri">{kume.aciliyet.risk_ifadeleri.join(', ')}</Satir>
         )}
       </div>
+
+      {kume.karbon && <KarbonBolumu k={kume.karbon} />}
 
       {b && (
         <div className="bolum">
