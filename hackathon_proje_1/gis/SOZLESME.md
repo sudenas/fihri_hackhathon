@@ -46,18 +46,18 @@ GPS ─────────────────────────�
 }
 ```
 
-### Kişi 1 ile kararlaştırılacak: `hasar_siddeti_puani`
-Hasar puanını sınıfa ve `alan_orani`'ya göre YOLO tarafının üretmesi bekleniyor. Henüz bir formül yoksa
-demo verisinde şu sabit değerler kullanıldı, başlangıç için bunlar alınabilir:
+### `hasar_siddeti_puani`: Kişi 1 üretir (kararlaştırıldı)
+Backend sınıfa göre sabit puan verir (`scripts/cukur_karar.py` > `SIDDET`); çukur sınıfı önce `alan_orani` ile doğrulanır.
+Demo verisi de aynı değerleri kullanır:
 
-| Sınıf | Hasar (0–40) |
-|---|---|
-| cukur_yuzeysel | 10 |
-| cukur_orta | 25 |
-| cukur_derin_cokme | 38 |
-| su_arizasi | 30 |
-| elektrik_arizasi | 28 |
-| kaldirim_tabela_hasari | 15 |
+| Sınıf | Hasar (0–40) | Tadilat talimatı |
+|---|---|---|
+| cukur_yuzeysel | 15 | Soğuk Asfalt Yaması |
+| cukur_orta | 25 | Sıcak Asfalt Kesme ve Silindir Sıkıştırma |
+| cukur_derin_cokme | 38 | Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt |
+| su_arizasi | 34 | – |
+| elektrik_arizasi | 40 | – |
+| kaldirim_tabela_hasari | 18 | – |
 
 ### Kişi 2 için: `aciliyet_puani`
 0–15 arası **tam sayı** olmalı. Model 0–1 arasında bir olasılık veriyorsa `round(olasilik * 15)` yeterli.
@@ -121,7 +121,8 @@ from gis.kumeleme import kaydet_ve_kumele, kume_getir, kumeleri_listele
 ```
 Backend'in gönderdiği ek alanlar da tanınır: `foto_url` (`foto_yolu` yerine kaydedilir),
 `aninda_bildirim` (true ise `bildirim_gonder` da true olur). Tanınmayan alanlar (`ihbar_id`, `derinlik` vb.) yok sayılır.
-Liste ve detay çıktılarında küme numarası hem `id` hem `kume_id` olarak bulunur.
+Liste ve detay çıktılarında küme numarası hem `id` hem `kume_id` olarak, ihbar fotoğrafı hem `foto_yolu` hem `foto_url` olarak bulunur.
+Demo ihbarlarının fotoğrafı yoktur (`foto_url: null`).
 
 **Dikkat:** İçe aktarma başarısız olursa backend uyarı vermeden SAHTE modüle döner. Gerçek modülün devrede olduğunu
 `GET /saglik` yanıtındaki `"gis_kaynak": "gis/kumeleme.py"` ile kontrol edin. Bunun için backend ortamında da şunlar gerekli:

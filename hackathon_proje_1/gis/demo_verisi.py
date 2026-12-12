@@ -22,17 +22,19 @@ GEOJSON = Path(__file__).with_name("osm_kritik_noktalar.geojson")
 METRE_ENLEM = 1 / 111_320
 
 # Sınıf -> (hasar_siddeti_puani 0-40, tadilat talimatı, örnek açıklama)
+# Puanlar ve talimatlar backend ile aynı olmalı: hackathon_proje_1/scripts/cukur_karar.py (SIDDET, TALIMAT).
+# Backend yalnızca çukurlara tadilat talimatı verir.
 SINIF_BILGISI = {
-    "cukur_yuzeysel": (10, "Soğuk asfalt yama", "Yolda küçük bir çukur var, araçlar sarsılıyor."),
-    "cukur_orta": (25, "Kesme + sıcak asfalt yama", "Çukur giderek büyüyor, araçlar çukura girmemek için şerit değiştiriyor."),
+    "cukur_yuzeysel": (15, "Soğuk Asfalt Yaması", "Yolda küçük bir çukur var, araçlar sarsılıyor."),
+    "cukur_orta": (25, "Sıcak Asfalt Kesme ve Silindir Sıkıştırma",
+                   "Çukur giderek büyüyor, araçlar çukura girmemek için şerit değiştiriyor."),
     "cukur_derin_cokme": (38, "Zemin Etüdü / Altyapı Kontrolü + Sıcak Asfalt",
                           "Yolda derin bir çökme oluştu, bir araç lastiği patladı, çok tehlikeli!"),
-    "su_arizasi": (30, "Hat tespiti + boru onarımı", "Yoldan sürekli su akıyor, kaldırıma kadar taşmış."),
-    "elektrik_arizasi": (28, "Direk/armatür kontrolü + kablo izolasyonu",
-                         "Sokak lambası direğinden kablolar sarkıyor, akşam karanlık oluyor."),
-    "kaldirim_tabela_hasari": (15, "Kaldırım taşı değişimi / tabela yenileme",
-                               "Kaldırım taşları kırılmış, yayalar takılıyor."),
+    "su_arizasi": (34, None, "Yoldan sürekli su akıyor, kaldırıma kadar taşmış."),
+    "elektrik_arizasi": (40, None, "Sokak lambası direğinden kablolar sarkıyor, akşam karanlık oluyor."),
+    "kaldirim_tabela_hasari": (18, None, "Kaldırım taşları kırılmış, yayalar takılıyor."),
 }
+ANINDA_BILDIRIM = {"elektrik_arizasi", "cukur_derin_cokme"}  # cukur_karar.py ile aynı
 
 
 def _ozellikler():
@@ -133,11 +135,12 @@ def yukle():
         sonuclar.append(kaydet_ve_kumele({
             "sinif": sinif, "enlem": enlem, "boylam": boylam,
             "aciklama": aciklama or ornek,
-            "foto_yolu": f"demo/foto_{i + 1:02d}.jpg",
+            "foto_yolu": None,  # demo ihbarlarının gerçek fotoğrafı yok; panel "fotoğraf yok" göstermeli
             "guven": round(0.72 + (i % 5) * 0.05, 2),
             "tadilat_talimati": talimat,
             "hasar_siddeti_puani": hasar,
             "aciliyet_puani": aciliyet,
+            "aninda_bildirim": sinif in ANINDA_BILDIRIM,
         }))
     return sonuclar
 
