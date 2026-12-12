@@ -286,3 +286,25 @@ def yogun_bolgeler(birim=None):
 
 def kritik_noktalar(yollar_dahil=False):
     return {"type": "FeatureCollection", "features": []}
+
+
+# ---------------- Kişi 3 yerine: iklim katmanı (veritabanı yokken) ----------------
+class IklimHatasi(Exception):
+    """İklim verisi alınamadı."""
+
+
+def saganak_oncesi_noktalar(limit=20):
+    """Veritabanı yokken sel uyarısı listesi boş."""
+    return []
+
+
+def iklim_donem_verisi(gun=7):
+    """Veritabanı yokken haftalık iklim analizinin veritabanı kısmı: su ihbarı ve karbon sıfır."""
+    return {"su_gunluk": {}, "karbon_kumeleri": []}
+
+
+def iklim_analizi(gun=7):
+    """gis/iklim_katmani.py hiç yüklenemezse."""
+    return {"hata": "İklim verisi alınamadı", "ayrinti": "gis/iklim_katmani.py yüklenemedi",
+            "karbon": {"cozulen_cukur_co2e_kg": 0.0, "cozulen_cukur_sayisi": 0,
+                       "acik_cukur_erken_onarim_kazanci_kg": 0.0, "acik_cukur_sayisi": 0, "not": "Yaklaşık."}}

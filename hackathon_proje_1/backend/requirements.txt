@@ -16,4 +16,5 @@ trustmark>=0.9
 # İklim risk modelleri (iklim/risk.py): Colab'da eğitilen sürümle aynı ana sürüm olmalı
 scikit-learn>=1.3
 joblib
+pandas  # iklim/risk.py hava tablolarını pandas ile işler (GET /panel/iklim)
 requests

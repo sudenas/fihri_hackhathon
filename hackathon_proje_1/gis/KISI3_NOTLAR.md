@@ -64,3 +64,10 @@ Kişi 1-2 için sözleşme notu: `SOZLESME.md` (alanlar, kim üretir, skor form�
 Sıfırdan kurulum: `docker compose up -d` -> `pip install -r requirements.txt` -> `python osm_kritik_noktalar.py yukle` -> `python demo_verisi.py`.
 
 Her adımdan sonra küçük bir test yaz ve çalıştır. Gereksiz dosya bırakma.
+
+## İklim katmanı (KISI3_IKLIM_GOREVLERI.md, A–E tamam)
+- `iklim_katmani.py`: `GET /panel/iklim` (1 saat önbellek, ağ yoksa 503), sel uyarısında sağanak öncesi noktalar,
+  haftalık analizin `iklim` bölümü. `karbon.py`: küme başına CO₂e ve erken onarım kazancı (`kume_detay.karbon`).
+- Testler: `test_karbon.py` (DB'siz), `test_iklim_katmani.py` (ağsız; modeller varsa `risk.tahmin_et` de denenir). CI'da.
+- Modeller Colab'da scikit-learn 1.10.0 ile eğitildi (backend venv'iyle aynı); Drive: `hackathon_proje_1/models/`.
+  Sürüm farklıysa `risk.py` modeli reddeder.

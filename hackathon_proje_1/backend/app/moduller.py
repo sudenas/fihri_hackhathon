@@ -4,6 +4,7 @@ Beklenen dosyalar (proje kökünde):
   nlp/aciliyet.py     -> aciliyet(aciklama, yolo_sinif) -> dict
   gis/kumeleme.py     -> kaydet_ve_kumele(ihbar), kumeleri_listele(birim, durum), kume_getir(id)
   gis/yogun_bolgeler.py, gis/sorgular.py -> yogun_bolgeler(birim), kritik_noktalar(yollar_dahil)
+  gis/iklim_katmani.py -> iklim_riski(senaryo), saganak_oncesi_noktalar(), iklim_analizi(gun)
 
 Panelin beklediği ek alanlar (foto_url, skor_bilesenleri) burada eklenir; böylece
 gerçek ve sahte modül aynı JSON'u döndürür.
@@ -60,6 +61,15 @@ except ImportError as e:
     kumelenmeyen_listele, kumelenmeyen_karar = sahte.kumelenmeyen_listele, sahte.kumelenmeyen_karar
     baglan = None
     GIS_KAYNAK = "sahte"
+
+try:  # Kişi 3: iklim katmanı (gis/iklim_katmani.py). İçe aktarılırken yalnızca standart kütüphane yükler;
+    # iklim/risk.py (pandas, joblib) ve modeller ilk istekte yüklenir, yoksa IklimHatasi -> 503.
+    from gis import iklim_katmani, karbon as _karbon  # type: ignore
+    IklimHatasi = iklim_katmani.IklimHatasi
+except ImportError as e:
+    log.warning("gis/iklim_katmani.py yüklenemedi, iklim katmanı kapalı: %s", e)
+    iklim_katmani = _karbon = None
+    IklimHatasi = sahte.IklimHatasi
 
 try:  # Kişi 2 (isteğe bağlı): EXIF konum/tarih + tekrar fotoğraf kontrolü (#12)
     from nlp.sahte_ihbar import kontrol as sahte_ihbar_kontrol  # type: ignore
@@ -196,4 +206,29 @@ def kume_getir(kume_id):
     k = _kume_getir(kume_id)
     if k is None:
         return None
-    return _zenginlestir(k, _temsilci_fotolar([kume_id]), _celiski_sayilari([kume_id]))
+    k = _zenginlestir(k, _temsilci_fotolar([kume_id]), _celiski_sayilari([kume_id]))
+    if "karbon" not in k and _karbon is not None:  # sahte modda da aynı alan (ölçümsüz, varsayılan alan)
+        k["karbon"] = _karbon.kume_karbonu(k.get("sinif"))
+    return k
+
+
+# ---------------- iklim katmanı (Kişi 3, gis/iklim_katmani.py) ----------------
+def iklim_riski(senaryo=None):
+    """Bozulma + sel riski. Ağ/model yoksa IklimHatasi."""
+    if iklim_katmani is None:
+        raise IklimHatasi("İklim katmanı (gis/iklim_katmani.py) yüklenemedi.")
+    return iklim_katmani.iklim_riski(senaryo)
+
+
+def saganak_oncesi_noktalar(limit=20):
+    if iklim_katmani is None or baglan is None:
+        return sahte.saganak_oncesi_noktalar(limit)
+    return iklim_katmani.saganak_oncesi_noktalar(limit)
+
+
+def iklim_analizi(gun=7):
+    """Haftalık analizin "iklim" bölümü; veritabanı yoksa su ihbarı ve karbon sıfır, hava yine gelir."""
+    if iklim_katmani is None:
+        return sahte.iklim_analizi(gun)
+    donem = None if baglan is not None else sahte.iklim_donem_verisi(gun)
+    return iklim_katmani.iklim_analizi(gun, donem)

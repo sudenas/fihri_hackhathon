@@ -174,6 +174,8 @@ def saglik():
             "veritabani": moduller.veritabani_var(),
             "sahte_ihbar_kontrolu": moduller.sahte_ihbar_kontrol is not None,
             "kamera_ucu": bool(ayarlar.KAMERA_ANAHTARI),
+            "iklim_modelleri": all((ayarlar.KOK / "models" / f"{m}.joblib").exists()
+                                   for m in ("bozulma_risk", "sel_risk")),
             "yapay_zeka_kontrolu": {"c2pa": True, "meta_veri": True, "filigran": yz_tespit.filigran_hazir(),
                                     "model": ayarlar.YZ_MODEL if yz_tespit.model_hazir() else None,
                                     "esik": ayarlar.YZ_ESIK},
@@ -594,8 +596,33 @@ def inceleme_reddet(ihbar_id: str):
 @app.get("/panel/analiz", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
 def panel_analiz(gun: int = Query(7, ge=1, le=90, description="Kaç günlük dönem (varsayılan haftalık)")):
     """Dönem özeti: gelen ihbar, açılan/çözülen/açık iş, birim bazında durum, kamera tespitleri,
-    yapay zekâ ile üretildiği için elenen ve şüpheli ihbarlar, günlük seri."""
-    return moduller.analiz(gun)
+    yapay zekâ ile üretildiği için elenen ve şüpheli ihbarlar, günlük seri; "iklim" bölümü (hava, bozulma/sel
+    riski, yağışlı günlerde su arızası, karbon). İklim verisi alınamazsa iklim.hata dolu, analiz yine döner."""
+    a = moduller.analiz(gun)
+    try:
+        a["iklim"] = moduller.iklim_analizi(gun)
+    except Exception:
+        log.exception("Haftalık analizin iklim bölümü hesaplanamadı")
+        a["iklim"] = {"hata": "İklim verisi alınamadı"}
+    return a
+
+
+@app.get("/panel/iklim", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def panel_iklim(senaryo: Literal["saganak"] | None = Query(
+        None, description="Demo: saganak = yarına 45 mm yağış yazılır (panelde 'Senaryo, gerçek tahmin değil')")):
+    """Karabük için yol bozulma riski (16 gün) ve sel riski. Sel 3 gün içinde orta/yüksekse
+    sel.oncelikli_noktalar: sağanaktan önce açılacak mazgallar (açık su arızaları + kök neden uyarılı çukurlar).
+    Öncelik skoru değişmez; iklim bilgisi yalnızca gösterilir. Hava 1 saat önbellekte tutulur."""
+    try:
+        s = moduller.iklim_riski(senaryo)
+    except moduller.IklimHatasi as e:
+        raise HTTPException(503, f"İklim verisi alınamadı: {e}")
+    try:
+        s["sel"]["oncelikli_noktalar"] = moduller.saganak_oncesi_noktalar() if s["sel"]["uc_gun_icinde_uyari"] else []
+    except Exception:
+        log.exception("Sağanak öncesi noktalar alınamadı")
+        s["sel"]["oncelikli_noktalar"] = []
+    return s
 
 
 class Duzeltme(BaseModel):

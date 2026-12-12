@@ -112,7 +112,7 @@ Girdi doğrulanır, hatalı istek veritabanına ulaşmaz. Yanıt hangi alanın n
 | Uç | Döner |
 |---|---|
 | `GET /kumeler?birim=...&durum=acik` | kümeler, öncelik skoruna göre azalan |
-| `GET /kume/{id}` | küme + tüm ihbarları + `en_yakin_kritik_nokta` (`{"tur": "hastane", "ad": "KBÜ Eğitim Araştırma Hastanesi", "mesafe_m": 35}`); yoksa 404 |
+| `GET /kume/{id}` | küme + tüm ihbarları + `en_yakin_kritik_nokta` (`{"tur": "hastane", "ad": "KBÜ Eğitim Araştırma Hastanesi", "mesafe_m": 35}`); yoksa 404. Çukurlarda `karbon` da gelir (aşağıda "İklim katmanı") |
 | `GET /yogun-bolgeler?birim=...` | yoğun arıza bölgeleri (GeoJSON, Polygon) |
 | `GET /kritik-noktalar` | hastane/okul/itfaiye (GeoJSON) |
 | `GET /harita` | hazır harita önizlemesi |
@@ -227,3 +227,79 @@ Google SynthID filigranını okuyan açık bir geliştirici API'si olmadığı i
  "not": null}
 ```
 `gelen_ihbar` = işe dönüşen ihbarlar + kümeye girmeyenler (onaylanan ihbar bir kez sayılır).
+
+## İklim katmanı (gis/iklim_katmani.py, gis/karbon.py; modeller: iklim/, Kişi 1)
+İklim bilgisi **yalnızca gösterilir**: öncelik skoru formülü değişmez. Telefon vb. kişisel veri bu uçlara girmez.
+Modeller `models/bozulma_risk.joblib` ve `models/sel_risk.joblib` (repoya girmez; Colab defteri
+`notebooks/iklim_risk_colab.ipynb` ile eğitilir, **scikit-learn sürümü backend'dekiyle aynı ana sürüm olmalı**).
+Hava: Open-Meteo, 1 saat önbellek (hata 60 sn); ağ ya da model yoksa uç **503** döner, çökme olmaz.
+
+| Uç | Açıklama |
+|---|---|
+| `GET /panel/iklim` | Karabük için yol bozulma riski (16 gün) + sel riski. Panel anahtarı ister (yoksa 401) |
+| `GET /panel/iklim?senaryo=saganak` | Demo: yarına 45 mm yağış yazılır. `senaryo` doluysa panelde **"Senaryo, gerçek tahmin değil"** yazmalı |
+| `GET /panel/kume/{id}` | Çukur kümelerinde `karbon` alanı (su/elektrik/kaldırımda `null`) |
+| `GET /panel/analiz` | Yanıta `iklim` bölümü eklenir |
+| `GET /saglik` | `iklim_modelleri`: iki model dosyası da var mı |
+
+`GET /panel/iklim` yanıtı (`iklim/risk.py > konum_riski` + `sel.oncelikli_noktalar`):
+```json
+{"bozulma": {"bugun": {"tarih": "2026-12-12", "oran": 0.76, "seviye": "dusuk"},
+             "gunler": [{"tarih": "2026-12-13", "oran": 0.81, "seviye": "orta"}],
+             "nedenler": {"donma_cozulme_gunu_14": 5, "islak_donma_cozulme_gunu_30": 7, "donlu_gun_30": 0,
+                          "yagis_mm_30": 110.5, "kar_cm_30": 2.6, "ort_sicaklik_7": 1.0},
+             "esik": {"orta": 0.78, "yuksek": 1.27}, "aciklama": "..."},
+ "sel": {"gunler": [{"tarih": "2026-12-13", "yagis_mm": 45.0, "saatlik_max_mm": 15.0, "oran": 5.88, "seviye": "yuksek"}],
+         "en_kotu_gun": {"...": "..."}, "uc_gun_icinde_uyari": true, "esik": {"orta": 0.98, "yuksek": 2.79},
+         "aciklama": "...",
+         "oncelikli_noktalar": [
+           {"kume_id": 19, "sinif": "su_arizasi", "birim": "Su ve Kanalizasyon İdaresi", "enlem": 41.2, "boylam": 32.6,
+            "bildirim_sayisi": 2, "oncelik_skoru": 59, "oncelik_seviyesi": "P2", "kok_neden_uyarilari": [],
+            "neden": "Açık su arızası / tıkalı mazgal"},
+           {"kume_id": 3, "sinif": "cukur_orta", "...": "...", "kok_neden_uyarilari": ["..."],
+            "neden": "Yakında açık su arızası (kök neden)"}]},
+ "senaryo": {"ad": "saganak", "aciklama": "Senaryo: yarın 45 mm sağanak (saatte en çok 15 mm). Gerçek tahmin değildir."},
+ "konum": {"enlem": 41.2061, "boylam": 32.6204}, "guncelleme": "...", "hava_kaynagi": "Open-Meteo Forecast API (...)"}
+```
+- `seviye`: `dusuk | orta | yuksek`. `oran`: 1 = normal (bozulma: normal hafta, sel: normal gün).
+- `sel.oncelikli_noktalar`: yalnızca önümüzdeki 3 günde sel riski orta/yüksekse dolu (yoksa `[]`). Açık su arızası
+  kümeleri ve 20 m içinde açık su arızası olan (kök neden uyarılı) kümeler; önce su arızaları, sonra öncelik skoru (en çok 20).
+
+**`karbon`** (iş emri kartı; `gis/karbon.py > kume_karbonu`):
+```json
+{"malzeme_kg": 40, "alan_m2": 0.5, "yontem": "soguk", "co2e_kg": 1.5, "beklerse_co2e_kg": 9.9,
+ "erken_onarim_kazanci_kg": 8.4, "olcum": "varsayılan alan (0,5 m²)",
+ "not": "Yaklaşık; katsayılar kaynaklı, soğuk asfalt katsayısı varsayım."}
+```
+- `malzeme_kg`: kümedeki ihbarların derinlik ölçümünden **en büyük** `derinlik.malzeme_kg` (`olcum: "derinlik modeli"`);
+  ölçüm yoksa 0,5 m² varsayılır. Alan malzemeden geri hesaplanır.
+- `beklerse_co2e_kg`: çukur onarılmazsa aynı alanda derin çökmeye (12 cm, sıcak asfalt) dönüşür varsayımıyla emisyon.
+  `erken_onarim_kazanci_kg` = beklerse − şimdi (derin çukurda 0).
+
+| Sabit | Değer | Kaynak / not |
+|---|---|---|
+| Sıcak asfalt, yüzey tabakası | 60 kg CO₂e/ton | Heidelberg Materials, *Road to Net Zero: Asphalt* (asPECT) |
+| Serme / uygulama | 2,5 kg CO₂e/ton | Aynı kaynak (~2–3 kg/t) |
+| Sektör ortalaması (karşılaştırma) | 52,2 kg CO₂e/ton | MPA (UK) sektör EPD'si 2024, A1–A3 |
+| Soğuk asfalt yaması | sıcak × 0,6 (**varsayım**) | Yayımlanmış EPD yok; derlemeler %40–60 düşüş bildiriyor, alt sınır alındı |
+| Yöntem | yüzeysel → soğuk; orta, derin → sıcak | `demo_verisi.py` / backend tadilat talimatı |
+| Asfalt yoğunluğu, fire, derinlik | 2300 kg/m³, %15, 3/6/12 cm | `backend/app/derinlik.py` ile aynı |
+
+`GET /panel/analiz` yanıtındaki **`iklim`** bölümü (`iklim_katmani.iklim_analizi`):
+```json
+"iklim": {
+  "hava": {"yagis_mm": 30.4, "donma_cozulme_gunu": 5, "en_yagisli_gun": "2026-12-09", "gun_sayisi": 7},
+  "bozulma_bugun": {"seviye": "dusuk", "oran": 0.76},
+  "sel_uyarisi_3_gun": false,
+  "yagisli_gunlerde_su_arizasi": {"yagisli_gun": 6, "kuru_gun": 1, "yagisli_gun_ort": 2.3, "kuru_gun_ort": 0.5, "kat": 4.6},
+  "karbon": {"cozulen_cukur_co2e_kg": 18.4, "cozulen_cukur_sayisi": 3,
+             "acik_cukur_erken_onarim_kazanci_kg": 96.0, "acik_cukur_sayisi": 7, "not": "Yaklaşık."},
+  "kaynak": "Open-Meteo Forecast API (son 92 gün + 16 gün tahmin)"}
+```
+- `hava`: dönemin **geçmiş** günleri (bugünden önceki `gun` gün): toplam yağış, donma-çözülme günü (en düşük < 0 < en yüksek).
+- `yagisli_gunlerde_su_arizasi`: yağış ≥ 1 mm olan günler "yağışlı"; günlük ortalama su arızası ihbarı. `kat` = yağışlı/kuru
+  (kuru günlerde hiç ihbar yoksa `null`). Panel: "Yağışlı günlerde su arızası X kat".
+- `karbon`: dönemde kapanan çukurların `co2e_kg` toplamı + açık yüzeysel/orta çukurların `erken_onarim_kazanci_kg` toplamı.
+- Ağ ya da model yoksa: `"iklim": {"hata": "İklim verisi alınamadı", "ayrinti": "...", "karbon": {...}}`; analizin geri kalanı
+  aynen döner. Veritabanı yoksa (sahte mod) su ihbarı ve karbon sıfır, hava yine gelir; `oncelikli_noktalar` `[]`.
+
