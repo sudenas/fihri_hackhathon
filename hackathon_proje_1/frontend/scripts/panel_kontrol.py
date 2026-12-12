@@ -174,8 +174,15 @@ def main():
             y = istek(api, "/ihbar", veri=govde, basliklar=bas)
             sure = time.time() - t0
             (ok if sure < 15 else uyari)(f"yanıt {sure:.1f} sn")
-            for alan in ("ihbar_no", "durum", "mesaj"):
+            durum = y.get("durum")
+            if durum not in ("iletildi", "inceleme", "soru", "eski_goruntu"):
+                hata(f"bilinmeyen durum \"{durum}\" (iletildi | inceleme | soru | eski_goruntu)")
+            # "soru": yakında düzeltilmiş yer -> mesaj yerine soru + duzeltme_tarihi gelir
+            gerekli = ("ihbar_no", "soru", "duzeltme_tarihi") if durum == "soru" else ("ihbar_no", "mesaj")
+            for alan in gerekli:
                 (ok if y.get(alan) else hata)(f"\"{alan}\" " + ("var" if y.get(alan) else "yok (vatandaş ekranı boş kalır)"))
+            if durum == "soru":
+                uyari("bu nokta yakın zamanda düzeltilmiş: backend vatandaşa soru sordu (normal; test ihbarı yanıtsız kalır)")
             if y.get("durum") == "iletildi":
                 for alan in ("kategori", "birim"):
                     if not y.get(alan):

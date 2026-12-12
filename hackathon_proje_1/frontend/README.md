@@ -22,10 +22,10 @@ npm run dev                 # http://localhost:5173
 
 **Öncelik adları:** API'deki P1/P2/P3 panelde **Acil müdahale** (75–100), **Öncelikli** (50–74), **Planlı** (0–49) olarak gösterilir (`src/sabitler.js > SEVIYE`).
 
-**Düzeltildi akışı** (backend uçları için issue'ya bakın; sahte modda tam çalışır):
-- İş emri kartında **✓ Düzeltildi olarak işaretle** → onay + isteğe bağlı not → `POST /panel/kume/{id}/cozuldu`. İş kapanır, **Açık işler / ✓ Düzeltilenler** seçicisinde "Düzeltilenler"e geçer.
-- Vatandaş isteğe bağlı cep numarası bırakabilir (onay kutusu zorunlu). Düzeltilince "arıza giderildi" SMS'i kuyruğa alınır; panelde numara değil yalnız sayısı görünür, SMS sonrası numara silinir.
-- Aynı noktada aynı tür arıza son 14 günde düzeltildiyse vatandaşa sorulur: *"Fotoğrafı bu tarihten sonra mı çektiniz?"* (`durum: "onay_gerekli"` → `POST /ihbar/{no}/onay`). Evet → yeni iş, "🔁 yeniden bozuldu"; Hayır → iş açılmaz; Emin değilim → inceleme listesi.
+**Düzeltildi akışı** (`backend/app/main.py`, `gis/cozum.py`):
+- İş emri kartında **✓ Düzeltildi olarak işaretle** → onay + isteğe bağlı not → `POST /panel/kume/{id}/duzeltildi {cozum_notu}`. İş kapanır, **Açık işler / ✓ Düzeltilenler** seçicisinde "Düzeltilenler"e geçer.
+- Vatandaş isteğe bağlı cep numarası bırakabilir (onay kutusu zorunlu). Düzeltilince SMS gider: **demo, gerçek SMS gönderilmez** (`backend/app/bildirim.py`, giden kutusu `GET /panel/bildirimler`, numara maskeli). Panelde numara görünmez.
+- Aynı noktada aynı tür arıza son 14 günde düzeltildiyse vatandaşa sorulur: *"Fotoğrafı bu tarihten sonra mı çektiniz?"* (`durum: "soru"` → `POST /ihbar/{no}/yanit {cevap: evet | hayir | emin_degilim}`). Evet → yeni iş, "🔁 yeniden bozuldu"; Hayır → iş açılmaz; Emin değilim → inceleme listesi.
 
 **İnceleme bekleyen** sekmesi (`GET /panel/inceleme`): fotoğrafta arıza tespit edilemeyen ya da kaydedilemeyen ihbarlar. Aciliyeti 11 ve üstü olan yeni bir ihbar gelince lacivert uyarı çıkar. Backend bu ucu desteklemiyorsa sekme gizlenir.
 **Sahte / tekrar ihbar rozetleri** (`ihbarlar[].sahte_kontrol`, `nlp/sahte_ihbar.py`): 📍 konum uyumsuz / doğrulandı / doğrulanamadı, 🔁 tekrar fotoğraf, 🕓 eski fotoğraf. Bilgi amaçlıdır; EXIF yoksa ihbar cezalandırılmaz.
@@ -52,6 +52,8 @@ Tüm çağrılar `src/api.js` içinde; uçlar `backend/app/main.py` ile aynı:
 | `GET /panel/kume/{id}` | iş emri kartı |
 | `GET /panel/foto/{dosya}` | fotoğraf; `X-Panel-Anahtari` başlığıyla fetch → blob URL |
 | `GET /panel/inceleme` | "İnceleme bekleyen" sekmesi |
+| `POST /panel/kume/{id}/duzeltildi`, `GET /panel/kumeler?durum=kapali` | Düzeltildi düğmesi, "Düzeltilenler" listesi |
+| `POST /ihbar/{no}/yanit` | vatandaşın "bu tarihten sonra mı çektiniz?" yanıtı |
 | `GET /panel/yogun-bolgeler`, `GET /panel/kritik-noktalar` | harita katmanları |
 
 Panel istekleri `X-Panel-Anahtari` başlığını gönderir (backend `.env` > `PANEL_ANAHTARI`). CORS: backend `.env` > `CORS_ADRESLERI` içinde `http://localhost:5173` olmalı.

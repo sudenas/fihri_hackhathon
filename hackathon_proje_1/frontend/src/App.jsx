@@ -127,7 +127,8 @@ export default function App() {
     const s = await kumeyiCoz(id, not); // hata olursa kart gösterir
     setSeciliId(null);
     setBilgi(`✓ İş #${id} düzeltildi olarak işaretlendi.`
-      + (s.sms_kuyruga_alinan ? ` ${s.sms_kuyruga_alinan} vatandaşa “arıza giderildi” SMS’i ${MOCK ? 'kuyruğa alındı (demo)' : 'gönderiliyor'}.` : ''));
+      + (s.zaten_kapaliydi ? ' (Zaten kapalıydı.)' : '')
+      + (s.sms_sayisi ? ` ${s.sms_sayisi} vatandaşa “arıza giderildi” SMS’i gönderildi (demo: gerçek SMS gitmez).` : ''));
     yenile();
   }
 
@@ -253,13 +254,19 @@ export default function App() {
             </>
           ) : (
             <>
-              <div className="ozet">
-                {Object.entries(sayac).map(([p, n]) => (
-                  <div key={p} style={{ borderColor: SEVIYE_RENK[p] }} title={SEVIYE[p].aciklama}>
-                    <b>{n}</b><span>{SEVIYE[p].ad}</span>
-                  </div>
-                ))}
-              </div>
+              {durumFiltre === 'kapali' ? (
+                <div className="ozet tek">
+                  <div style={{ borderColor: '#2e7d55' }}><b>{kumeler.length}</b><span>düzeltilen iş</span></div>
+                </div>
+              ) : (
+                <div className="ozet">
+                  {Object.entries(sayac).map(([p, n]) => (
+                    <div key={p} style={{ borderColor: SEVIYE_RENK[p] }} title={SEVIYE[p].aciklama}>
+                      <b>{n}</b><span>{SEVIYE[p].ad}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="durum-secici" role="tablist">
                 <button className={durumFiltre === 'acik' ? 'aktif' : ''} onClick={() => { setDurumFiltre('acik'); setSeciliId(null); }}>
                   Açık işler

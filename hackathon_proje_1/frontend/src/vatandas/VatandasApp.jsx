@@ -6,7 +6,7 @@ import L from 'leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { postIhbar, ihbarOnayla, telefonDuzelt, HARITA_MERKEZI } from '../api';
+import { postIhbar, ihbarYanitla, telefonDuzelt, HARITA_MERKEZI } from '../api';
 import { KURUM } from '../kurum';
 import KurumLogosu from '../components/KurumLogosu';
 import './vatandas.css';
@@ -28,13 +28,13 @@ const tarihYaz = (iso) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
-// durum "onay_gerekli": aynı noktadaki aynı tür arıza yakın zamanda düzeltildi olarak işaretlenmiş.
+// durum "soru": aynı noktadaki aynı tür arıza yakın zamanda düzeltildi olarak işaretlenmiş (backend/app/main.py).
 // Vatandaşın fotoğrafı eski olabilir (önce çekip sonra yüklemiş) ya da yer yeniden bozulmuş olabilir.
 function DuzeltilmisSorusu({ sonuc, onCevap }) {
   const [bekliyor, setBekliyor] = useState(null);
   const [hata, setHata] = useState('');
   async function cevapla(deger) {
-    setBekliyor(String(deger));
+    setBekliyor(deger);
     setHata('');
     try {
       await onCevap(deger);
@@ -47,22 +47,25 @@ function DuzeltilmisSorusu({ sonuc, onCevap }) {
     <div className="v-sonuc">
       <div className="v-tik soru">?</div>
       <h2>Bir sorumuz var</h2>
-      <p className="v-soru">
-        Bu noktadaki <b>{(sonuc.kategori || 'arıza').toLocaleLowerCase('tr')}</b>,{' '}
-        <b>{tarihYaz(sonuc.cozulme_zamani)}</b> tarihinde belediye tarafından <b>düzeltildi</b> olarak işaretlendi.
-      </p>
-      <p className="v-soru">Fotoğrafı bu tarihten <b>sonra</b> mı çektiniz?</p>
+      {sonuc.soru ? (
+        <p className="v-soru">{sonuc.soru}</p>
+      ) : (
+        <p className="v-soru">
+          Bu noktadaki arıza <b>{tarihYaz(sonuc.duzeltme_tarihi)}</b> tarihinde düzeltildi.
+          Fotoğrafı bu tarihten <b>sonra</b> mı çektiniz?
+        </p>
+      )}
       <div className="v-secenekler">
-        <button className="v-buton" disabled={bekliyor != null} onClick={() => cevapla(true)}>
-          {bekliyor === 'true' ? 'Gönderiliyor…' : `Evet, ${tarihYaz(sonuc.cozulme_zamani)} sonrası çektim`}
+        <button className="v-buton" disabled={bekliyor != null} onClick={() => cevapla('evet')}>
+          {bekliyor === 'evet' ? 'Gönderiliyor…' : (sonuc.secenekler?.evet || `Evet, ${tarihYaz(sonuc.duzeltme_tarihi)} sonrası çektim`)}
           <small>Yer yeniden bozulmuş, ihbarım iletilsin</small>
         </button>
-        <button className="v-ikincil" disabled={bekliyor != null} onClick={() => cevapla(false)}>
-          Hayır, daha önce çekmiştim
+        <button className="v-ikincil" disabled={bekliyor != null} onClick={() => cevapla('hayir')}>
+          {sonuc.secenekler?.hayir || 'Hayır, daha önce çekmiştim'}
           <small>Eski fotoğraf; arıza zaten giderilmiş</small>
         </button>
-        <button className="v-ikincil" disabled={bekliyor != null} onClick={() => cevapla(null)}>
-          Emin değilim
+        <button className="v-ikincil" disabled={bekliyor != null} onClick={() => cevapla('emin_degilim')}>
+          {sonuc.secenekler?.emin_degilim || 'Emin değilim'}
           <small>Ekipler yerinde kontrol etsin</small>
         </button>
       </div>
@@ -72,10 +75,10 @@ function DuzeltilmisSorusu({ sonuc, onCevap }) {
 }
 
 // Backend yanıtı (backend/app/main.py > ihbar_olustur, ihbar onayı):
-//   {ihbar_no, durum: "iletildi" | "inceleme" | "kapandi", kategori?, birim?, mesaj}
+//   {ihbar_no, durum: "iletildi" | "inceleme" | "eski_goruntu", kategori?, birim?, mesaj}
 function Sonuc({ sonuc, onYeni, telefonVar }) {
   const iletildi = sonuc.durum === 'iletildi';
-  const kapandi = sonuc.durum === 'kapandi';
+  const kapandi = sonuc.durum === 'eski_goruntu';
   return (
     <div className="v-sonuc">
       <div className={`v-tik ${iletildi || kapandi ? '' : 'inceleme'}`}>{iletildi || kapandi ? '✓' : '…'}</div>
@@ -151,8 +154,8 @@ export default function VatandasApp() {
     setTelefon(''); setIzin(false);
   }
 
-  async function duzeltilmisCevap(sonraMi) {
-    setSonuc(await ihbarOnayla(sonuc.ihbar_no, sonraMi));
+  async function duzeltilmisCevap(cevap) {
+    setSonuc(await ihbarYanitla(sonuc.ihbar_no, cevap));
   }
 
   return (
@@ -166,7 +169,7 @@ export default function VatandasApp() {
         </div>
       </header>
 
-      {sonuc?.durum === 'onay_gerekli' ? (
+      {sonuc?.durum === 'soru' ? (
         <DuzeltilmisSorusu sonuc={sonuc} onCevap={duzeltilmisCevap} />
       ) : sonuc ? (
         <Sonuc sonuc={sonuc} onYeni={yeniIhbar} telefonVar={Boolean(telefon.trim())} />

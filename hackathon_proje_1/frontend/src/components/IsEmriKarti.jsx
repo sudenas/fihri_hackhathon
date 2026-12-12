@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fotoGetir } from '../api';
 import { SEVIYE_RENK, seviyeAdi, sinifAdi } from '../sabitler';
 import SahteRozetleri from './SahteRozetleri';
+import { smsBekliyor } from '../api';
 
 // Fotoğraf + tespit kutuları. bbox piksel cinsinden [x1,y1,x2,y2]; görüntünün gerçek boyutuna göre yüzdeye çevrilir.
 // Fotoğraf /panel/foto üzerinden başlıkla çekilir (fotoGetir -> blob URL).
@@ -221,7 +222,7 @@ export default function IsEmriKarti({ kume, onKapat, onCoz, baslik = 'İş emri'
                 <span>
                   “{i.aciklama || '—'}”{i.celiski && <b className="celiski-isaret"> ⚠ çelişki</b>}
                   <SahteRozetleri kontrol={i.sahte_kontrol} />
-                  {(i.telefon_var || i.bildirim_gonderildi) && (
+                  {(smsBekliyor(i) || i.bildirim_gonderildi) && (
                     <span className="rozetler"><span className="srozet bilgi" title="Numara panelde gösterilmez (KVKK)">
                       {i.bildirim_gonderildi ? '📱 SMS gönderildi' : '📱 Düzeltilince SMS istiyor'}
                     </span></span>

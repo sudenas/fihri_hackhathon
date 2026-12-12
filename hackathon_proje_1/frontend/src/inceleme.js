@@ -2,6 +2,7 @@
 export const NEDEN_AD = {
   tespit_yok: { kisa: 'Tespit yok', uzun: 'Fotoğrafta arıza otomatik tespit edilemedi. Fotoğrafa bakıp türünü ve birimini belirleyin.' },
   kayit_hatasi: { kisa: 'Kayıt hatası', uzun: 'Arıza tespit edildi ama kümelemeye kaydedilemedi (veritabanı). Sistem yöneticisine iletin.' },
+  duzeltme_sonrasi_belirsiz: { kisa: 'Düzeltilen yer', uzun: 'Bu nokta yakın zamanda düzeltildi; vatandaş fotoğrafın düzeltmeden sonra çekildiğinden emin değil. Yerinde kontrol edin.' },
 };
 
 export function zamanOnce(iso) {

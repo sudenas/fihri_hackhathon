@@ -207,3 +207,4 @@ button.cozum-dugme:hover { background: #256b48; }
 @keyframes nabiz { 50% { opacity: .3; } }
 @keyframes gir { from { opacity: 0; transform: translate(-50%, -12px); } }
 @keyframes nabizGolge { 50% { box-shadow: 0 6px 32px rgba(211,47,47,.85); } }
+.ozet.tek { grid-template-columns: 1fr; }
