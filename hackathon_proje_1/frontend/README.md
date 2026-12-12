@@ -25,6 +25,13 @@ bildirim sayısı artan kümede `bildirim_gonder` doğruysa kırmızı uyarı ç
 Sahte modda veri tarayıcının localStorage'ında tutulur (iki sekme aynı tarayıcıda olmalı); **SAHTE VERİ ↺** başa döndürür.
 Telefondan: `npm run dev -- --host`, telefonda `http://<bilgisayar-IP>:5173/vatandas` (GPS yalnız HTTPS/localhost'ta çalışır; yoksa haritadan seçilir).
 
+## Kurum kimliği (Karabük Belediyesi)
+Ad, logo ve renkler tek dosyada: `src/kurum.js`.
+- **Logo:** izinli logoyu `public/kurum/logo.svg` (ya da `logo.png`) olarak koyun; panel üst çubuğunda ve vatandaş sayfasında görünür. Yoksa nötr "K" monogramı. Koyu zemine oturur, beyaz/açık sürüm tercih edilir.
+- **Renkler:** `KURUM.renk`. Şu anki çelik laciverti + orman yeşili taslaktır, belediyenin resmi renkleri değildir; resmi kodlar gelince yalnızca buradaki değerler değişir.
+- P1/P2/P3 renkleri anlam taşır ve temadan bağımsızdır (`src/sabitler.js`).
+- Vatandaş sayfasının altında "Hackathon prototipi. Resmi bir belediye hizmeti değildir." notu var (`KURUM.prototipNotu`).
+
 ## Backend ile bağlantı
 Tüm çağrılar `src/api.js` içinde; uçlar `backend/app/main.py` ile aynı:
 

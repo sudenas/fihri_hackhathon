@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, CircleMarker, Tooltip, Polygon, Marker, Layers
 import L from 'leaflet';
 import { SEVIYE_RENK, sinifAdi } from '../sabitler';
 import { konumluMu } from '../api';
+import { KURUM } from '../kurum';
 
 // Veri değişince haritayı tüm noktaları gösterecek şekilde ortalar (ilçe değişirse kendiliğinden kayar).
 function SinirlaraSigdir({ kumeler, anahtar }) {
@@ -101,7 +102,7 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
             center={[k.enlem, k.boylam]}
             radius={yaricap(k.bildirim_sayisi)}
             pathOptions={{
-              color: k.kume_id === seciliId ? '#111' : k.kok_neden_uyarilari?.length ? '#1565c0' : '#fff',
+              color: k.kume_id === seciliId ? '#111' : k.kok_neden_uyarilari?.length ? KURUM.renk.anaAcik : '#fff',
               weight: k.kume_id === seciliId ? 3 : k.kok_neden_uyarilari?.length ? 3 : 1.5,
               fillColor: SEVIYE_RENK[k.oncelik_seviyesi],
               fillOpacity: 0.85,
