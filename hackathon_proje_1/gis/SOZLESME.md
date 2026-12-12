@@ -25,6 +25,9 @@ GPS ─────────────────────────�
 | `alan_orani` | 0–1 (kutu alanı / görüntü alanı) | hayır | Kişi 1 | hayır, kaydedilir |
 | `risk_ifadeleri` | metin listesi | hayır | Kişi 2 | hayır, kaydedilir |
 | `celiski` | true / false (fotoğraf ile metin çelişiyor mu) | hayır | Kişi 2 | hayır, kaydedilir |
+| `celiski_aciklama` | metin (neden çelişkili) | hayır | Kişi 2 | hayır, panel kartında gösterilir |
+| `derinlik` | sözlük: `{goreli, seviye, tahmini_derinlik_cm, alan_m2, malzeme_kg, ...}` | hayır | Kişi 1 | hayır, panel kartında gösterilir |
+| `sahte_kontrol` | sözlük: `{konum_dogrulama, exif_mesafe_m, foto_tarihi, eski_foto, tekrar_foto, foto_hash}` | hayır | Kişi 2 | hayır, panel kartında gösterilir |
 | `aciklama` | vatandaşın metni | hayır | uygulama | hayır, panelde gösterilir |
 | `foto_yolu` | kayıtlı fotoğrafın yolu | hayır | uygulama | hayır, panelde gösterilir |
 
@@ -121,6 +124,7 @@ from gis.kumeleme import kaydet_ve_kumele, kume_getir, kumeleri_listele
 ```
 Backend'in gönderdiği ek alanlar da tanınır: `foto_url` (`foto_yolu` yerine kaydedilir),
 `aninda_bildirim` (true ise `bildirim_gonder` da true olur). `derinlik` (Kişi 1, JSON), `celiski_aciklama` (Kişi 2, metin) ve `sahte_kontrol` (Kişi 2, JSON: EXIF konum/tarih, tekrar fotoğraf) ihbarla birlikte kaydedilir ve `GET /kume/{id}` → `ihbarlar[]` içinde döner. Tanınmayan alanlar (`ihbar_id` vb.) yok sayılır.
+Eski bir veritabanında eksik sütunlar `init/02_*.sql`, `03_*.sql` … betikleriyle (hepsi `IF NOT EXISTS`) kendiliğinden eklenir: backend açılırken (`backend/app/moduller.py`) ve `gis/` tek başına kullanılırken ilk bağlantıda (`gis/veritabani.py`).
 Liste ve detay çıktılarında küme numarası hem `id` hem `kume_id` olarak, ihbar fotoğrafı hem `foto_yolu` hem `foto_url` olarak bulunur.
 Demo ihbarlarının fotoğrafı yoktur (`foto_url: null`).
 

@@ -61,6 +61,15 @@ kontrol("POST /ihbar", r.status_code == 200 and s["yeni_mi"] and s["bildirim_gon
 r2 = istemci.post("/ihbar", json=ihbar)
 kontrol("Aynı yere 2. POST -> aynı küme", r2.json()["kume_id"] == s["kume_id"] and r2.json()["bildirim_sayisi"] == 2)
 
+# Backend'in gönderdiği derinlik ve çelişki açıklaması saklanıp detayda dönmeli
+derin = {"goreli": 0.62, "seviye": "derin", "malzeme_kg": 120}
+r3 = istemci.post("/ihbar", json={**ihbar, "sinif": "cukur_derin_cokme", "enlem": 41.41, "derinlik": derin,
+                                  "celiski": True, "celiski_aciklama": "Açıklama su diyor, fotoğraf çukur"})
+s3 = r3.json()
+ihb = istemci.get(f"/kume/{s3['kume_id']}").json()["ihbarlar"][0]
+kontrol("derinlik + celiski_aciklama saklanıyor",
+        ihb["derinlik"] == derin and ihb["celiski_aciklama"].startswith("Açıklama su"), ihb["derinlik"])
+
 for ad, bozuk in [("Bilinmeyen sınıf", {"sinif": "yangin"}), ("Hasar > 40", {"hasar_siddeti_puani": 55}),
                   ("Enlem yok", {"enlem": None}), ("bbox 3 eleman", {"bbox": [1, 2, 3]})]:
     r = istemci.post("/ihbar", json={**ihbar, **bozuk})
@@ -68,7 +77,7 @@ for ad, bozuk in [("Bilinmeyen sınıf", {"sinif": "yangin"}), ("Hasar > 40", {"
 
 with baglan() as conn, conn.cursor() as cur:
     cur.execute("DELETE FROM ihbarlar WHERE aciklama LIKE 'TEST:%%'")
-    cur.execute("DELETE FROM kumeler WHERE id = %s", (s["kume_id"],))
+    cur.execute("DELETE FROM kumeler WHERE id = ANY(%s)", ([s["kume_id"], s3["kume_id"]],))
 conn.close()
 
 print("\nTÜM TESTLER GEÇTİ" if hata == 0 else f"\n{hata} TEST BAŞARISIZ")
