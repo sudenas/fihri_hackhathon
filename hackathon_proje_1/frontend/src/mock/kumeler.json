@@ -45,8 +45,12 @@
         "olusturma_zamani": "2026-12-12T06:00:00.000Z",
         "derinlik": {
           "goreli": 0.71,
+          "z_skoru": 4.3,
           "seviye": "derin",
-          "malzeme_kg": 120
+          "tahmini_derinlik_cm": 12,
+          "alan_m2": 0.9,
+          "malzeme_kg": 286,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -74,8 +78,12 @@
         "olusturma_zamani": "2026-12-12T06:30:00.000Z",
         "derinlik": {
           "goreli": 0.71,
+          "z_skoru": 4.3,
           "seviye": "derin",
-          "malzeme_kg": 120
+          "tahmini_derinlik_cm": 12,
+          "alan_m2": 0.9,
+          "malzeme_kg": 286,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       }
     ],
@@ -130,8 +138,12 @@
         "olusturma_zamani": "2026-12-12T07:11:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -159,8 +171,12 @@
         "olusturma_zamani": "2026-12-12T07:41:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -186,8 +202,12 @@
         "olusturma_zamani": "2026-12-12T08:11:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -215,8 +235,12 @@
         "olusturma_zamani": "2026-12-12T08:41:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -242,8 +266,12 @@
         "olusturma_zamani": "2026-12-12T09:11:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       }
     ],
@@ -418,8 +446,12 @@
         "olusturma_zamani": "2026-12-12T10:44:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       }
     ],
@@ -468,8 +500,12 @@
         "olusturma_zamani": "2026-12-12T11:55:00.000Z",
         "derinlik": {
           "goreli": 0.22,
+          "z_skoru": 1.3,
           "seviye": "yuzeysel",
-          "malzeme_kg": 15
+          "tahmini_derinlik_cm": 3,
+          "alan_m2": 0.3,
+          "malzeme_kg": 24,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -495,8 +531,12 @@
         "olusturma_zamani": "2026-12-12T12:25:00.000Z",
         "derinlik": {
           "goreli": 0.22,
+          "z_skoru": 1.3,
           "seviye": "yuzeysel",
-          "malzeme_kg": 15
+          "tahmini_derinlik_cm": 3,
+          "alan_m2": 0.3,
+          "malzeme_kg": 24,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       }
     ],
@@ -995,8 +1035,12 @@
         "olusturma_zamani": "2026-12-12T11:12:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       },
       {
@@ -1022,8 +1066,12 @@
         "olusturma_zamani": "2026-12-12T11:42:00.000Z",
         "derinlik": {
           "goreli": 0.46,
+          "z_skoru": 2.8,
           "seviye": "orta",
-          "malzeme_kg": 55
+          "tahmini_derinlik_cm": 6,
+          "alan_m2": 0.6,
+          "malzeme_kg": 95,
+          "not": "Göreli derinlik (tek kamera); cm ve kg varsayımla kabaca hesaplandı."
         }
       }
     ],

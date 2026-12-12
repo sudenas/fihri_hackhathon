@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Tooltip, Polygon, Marker, LayersControl, LayerGroup, useMap } from 'react-leaflet';
+import L from 'leaflet';
 import { SEVIYE_RENK, sinifAdi } from '../sabitler';
 import { konumluMu } from '../api';
 
@@ -25,9 +26,26 @@ function SeciliyeUc({ secili }) {
 
 const yaricap = (n) => 7 + 4 * Math.sqrt(n);
 
-export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme }) {
+const KRITIK_SIMGE = { hastane: '🏥', okul: '🏫', itfaiye: '🚒' };
+const KRITIK_AD = { hastane: 'Hastane', okul: 'Okul', itfaiye: 'İtfaiye' };
+const simgeOnbellek = {};
+const kritikSimge = (tur) => (simgeOnbellek[tur] ??= L.divIcon({
+  className: 'kritik-simge', html: KRITIK_SIMGE[tur] || '📍', iconSize: [22, 22], iconAnchor: [11, 11],
+}));
+
+// GeoJSON Polygon [[ [boylam, enlem], ... ]] -> Leaflet [[enlem, boylam], ...]
+const halkalar = (g) => (g?.type === 'Polygon' ? g.coordinates : g?.type === 'MultiPolygon' ? g.coordinates.flat() : [])
+  .map((h) => h.map(([b, e]) => [e, b]));
+
+export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme, bolgeler, kritikNoktalar }) {
   const kumeler = useMemo(() => hepsi.filter(konumluMu), [hepsi]);
   const secili = kumeler.find((k) => k.kume_id === seciliId);
+  const noktalar = useMemo(
+    () => (kritikNoktalar?.features || []).filter((f) => f.geometry?.type === 'Point' && f.properties?.tur !== 'ana_yol'),
+    [kritikNoktalar],
+  );
+  const bolgeListesi = bolgeler?.features || [];
+
   return (
     <div className="harita-kap">
       <MapContainer center={[39.0, 35.0]} zoom={6} className="harita">
@@ -37,14 +55,54 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
         />
         <SinirlaraSigdir kumeler={kumeler} anahtar={sekme} />
         <SeciliyeUc secili={secili} />
+
+        <LayersControl position="topright">
+          {/* Leaflet katman adını sonradan güncellemez; bu yüzden adda sayı yok. */}
+          <LayersControl.Overlay checked name="Yoğun arıza bölgeleri">
+            <LayerGroup>
+              {bolgeListesi.map((f, i) => {
+                const p = f.properties || {};
+                return (
+                  <Polygon
+                    key={p.bolge_id ?? i}
+                    positions={halkalar(f.geometry)}
+                    pathOptions={{ color: '#6a1b9a', weight: 2, dashArray: '6 6', fillColor: '#8e24aa', fillOpacity: 0.08 }}
+                    interactive
+                  >
+                    <Tooltip sticky>
+                      <b>Yoğun arıza bölgesi</b><br />
+                      {p.ariza_sayisi} arıza · {p.bildirim_sayisi} bildirim
+                      {p.p1_sayisi ? ` · ${p.p1_sayisi} P1` : ''}
+                      {p.en_yuksek_oncelik_skoru != null && <><br />En yüksek skor: {p.en_yuksek_oncelik_skoru}</>}
+                    </Tooltip>
+                  </Polygon>
+                );
+              })}
+            </LayerGroup>
+          </LayersControl.Overlay>
+          <LayersControl.Overlay checked name="Hastane / okul / itfaiye">
+            <LayerGroup>
+              {noktalar.map((f, i) => {
+                const [b, e] = f.geometry.coordinates;
+                const { tur, ad } = f.properties;
+                return (
+                  <Marker key={i} position={[e, b]} icon={kritikSimge(tur)} keyboard={false}>
+                    <Tooltip direction="top" offset={[0, -8]}>{ad || KRITIK_AD[tur] || tur}</Tooltip>
+                  </Marker>
+                );
+              })}
+            </LayerGroup>
+          </LayersControl.Overlay>
+        </LayersControl>
+
         {[...kumeler].reverse().map((k) => (
           <CircleMarker
             key={k.kume_id}
             center={[k.enlem, k.boylam]}
             radius={yaricap(k.bildirim_sayisi)}
             pathOptions={{
-              color: k.kume_id === seciliId ? '#111' : '#fff',
-              weight: k.kume_id === seciliId ? 3 : 1.5,
+              color: k.kume_id === seciliId ? '#111' : k.kok_neden_uyarilari?.length ? '#1565c0' : '#fff',
+              weight: k.kume_id === seciliId ? 3 : k.kok_neden_uyarilari?.length ? 3 : 1.5,
               fillColor: SEVIYE_RENK[k.oncelik_seviyesi],
               fillOpacity: 0.85,
             }}
@@ -54,6 +112,7 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
               <b>#{k.kume_id} · {k.oncelik_seviyesi} · {k.oncelik_skoru}</b>
               <br />
               {sinifAdi(k.sinif)} · {k.bildirim_sayisi} bildirim
+              {k.kok_neden_uyarilari?.length > 0 && <><br />🔧 kök neden uyarısı</>}
             </Tooltip>
           </CircleMarker>
         ))}
@@ -62,6 +121,8 @@ export default function OncelikHaritasi({ kumeler: hepsi, seciliId, onSec, sekme
         {Object.entries({ P1: '≥ 75', P2: '50–74', P3: '< 50' }).map(([p, a]) => (
           <span key={p}><i style={{ background: SEVIYE_RENK[p] }} />{p} {a}</span>
         ))}
+        <span><i className="halka" />kök neden</span>
+        <span><i className="bolge" />yoğun bölge</span>
         <span className="lejant-not">Daire büyüklüğü = bildirim sayısı</span>
       </div>
     </div>

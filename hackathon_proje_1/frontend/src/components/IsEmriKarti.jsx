@@ -47,6 +47,16 @@ function FotoKutulu({ url, tespitler }) {
   );
 }
 
+// backend/app/derinlik.py > cukur_derinligi: {goreli, z_skoru, seviye, tahmini_derinlik_cm, alan_m2, malzeme_kg, not}
+const DERINLIK_SEVIYE = { yuzeysel: 'Yüzeysel', orta: 'Orta', derin: 'Derin' };
+function derinlikYaz(d) {
+  const parca = [DERINLIK_SEVIYE[d.seviye] || d.seviye];
+  if (d.tahmini_derinlik_cm != null) parca.push(`~${d.tahmini_derinlik_cm} cm`);
+  if (d.alan_m2 != null) parca.push(`${d.alan_m2} m²`);
+  if (d.malzeme_kg != null) parca.push(`~${d.malzeme_kg} kg asfalt`);
+  return parca.filter(Boolean).join(' · ');
+}
+
 function zamanYaz(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -103,7 +113,7 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
         <Satir etiket="Tadilat talimatı">{ana.tadilat_talimati || '—'}</Satir>
         {ana.derinlik && (
           <Satir etiket="Derinlik / malzeme">
-            {ana.derinlik.seviye} (göreli {ana.derinlik.goreli}) · ~{ana.derinlik.malzeme_kg} kg
+            {derinlikYaz(ana.derinlik)}
           </Satir>
         )}
         <Satir etiket="Model güveni">{ana.guven != null ? `%${Math.round(ana.guven * 100)}` : '—'}</Satir>
@@ -145,7 +155,8 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
         </div>
       )}
       <div className="kart-dipnot">
-        Derinlik göreli bir değerdir; üretimde telefonun AR/LiDAR verisiyle gerçek ölçüme geçilir.
+        Derinlik tek kameradan göreli tahmindir; cm ve kg varsayımla kabaca hesaplanır.
+        Üretimde telefonun AR/LiDAR verisiyle gerçek ölçüme geçilir.
       </div>
     </div>
   );

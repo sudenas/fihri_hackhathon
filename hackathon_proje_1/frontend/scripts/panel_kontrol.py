@@ -231,6 +231,19 @@ def main():
     else:
         uyari("küme yok, atlandı" + (" (az önce gönderilen ihbar kümeye düşmedi mi?)" if yeni_no else ""))
 
+    print("\nHarita katmanları")
+    for yol, ad in (("/panel/yogun-bolgeler", "yoğun bölgeler"), ("/panel/kritik-noktalar", "kritik noktalar")):
+        try:
+            v = istek(api, yol, a.anahtar)
+            if not (isinstance(v, dict) and v.get("type") == "FeatureCollection" and isinstance(v.get("features"), list)):
+                hata(f"{yol}: GeoJSON FeatureCollection değil → panelde {ad} katmanı boş")
+            elif not v["features"]:
+                uyari(f"{yol}: boş ({ad} katmanı haritada görünmez; GIS sahte mi / OSM yüklendi mi?)")
+            else:
+                ok(f"{yol}: {len(v['features'])} {ad}")
+        except Exception as e:  # noqa: BLE001
+            uyari(f"{yol}: {e} → panelde {ad} katmanı boş kalır (panel çalışmaya devam eder)")
+
     if a.anahtar:
         print("\nPanel koruması")
         try:
