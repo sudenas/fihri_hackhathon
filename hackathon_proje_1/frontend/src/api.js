@@ -97,6 +97,9 @@ export function kumeDuzelt(k) {
 
   const riskler = [...new Set(ihbarlar.flatMap((i) => i.risk_ifadeleri || []))];
   const celiskili = ihbarlar.filter((i) => i.celiski);
+  // Backend (moduller.py) listede de verir: celiskili_ihbar_sayisi, inceleme_gerekli
+  const celiskiSayisi = sayi(k.celiskili_ihbar_sayisi, celiskili.length);
+  const inceleme = k.inceleme_gerekli ?? celiskiSayisi > 0;
   const kn = k.en_yakin_kritik_nokta;
 
   return {
@@ -123,11 +126,14 @@ export function kumeDuzelt(k) {
     aciliyet: k.aciliyet || {
       aciliyet_puani: sayi(k.aciliyet_puani),
       risk_ifadeleri: riskler,
-      celiski: celiskili.length > 0,
-      celiski_aciklama: celiskili.length
-        ? (celiskili[0].celiski_aciklama || `${celiskili.length} bildirimde açıklama ile fotoğraf uyuşmuyor; inceleme gerekli.`)
+      celiski: inceleme,
+      celiski_aciklama: inceleme
+        ? (celiskili[0]?.celiski_aciklama
+          || `${celiskiSayisi || 'Bazı'} bildirimde açıklama ile fotoğraf uyuşmuyor; inceleme gerekli.`)
         : '',
     },
+    celiskili_ihbar_sayisi: celiskiSayisi,
+    inceleme_gerekli: inceleme,
     aciklama: k.aciklama || [...ihbarlar].reverse().find((i) => i.aciklama)?.aciklama,
     ihbarlar,
     son_bildirim: k.guncelleme_zamani || k.son_bildirim,
@@ -149,8 +155,14 @@ const siraliOncelik = (liste) => [...liste].sort((a, b) => b.oncelik_skoru - a.o
 
 /** Tüm açık kümeler (birim boşsa hepsi), öncelik sırasıyla. */
 export async function getKumeler(birim = '') {
-  if (MOCK) return siraliOncelik(mockOku().map(({ ihbarlar, en_yakin_kritik_nokta, ...k }) => kumeDuzelt(k))
-    .filter((k) => !birim || k.birim === birim));
+  if (MOCK) {
+    // Liste ucu gibi: ihbarlar olmadan, çelişki sayısı backend/app/sahte.py > _ozet gibi eklenir.
+    const liste = mockOku().map(({ ihbarlar, en_yakin_kritik_nokta: _kn, ...k }) => {
+      const n = ihbarlar.filter((i) => i.celiski).length;
+      return kumeDuzelt({ ...k, celiskili_ihbar_sayisi: n, inceleme_gerekli: n > 0 });
+    });
+    return siraliOncelik(liste.filter((k) => !birim || k.birim === birim));
+  }
   const q = birim ? `?birim=${encodeURIComponent(birim)}` : '';
   return siraliOncelik(listeDuzelt(await (await istek(`/panel/kumeler${q}`, {}, true)).json()));
 }

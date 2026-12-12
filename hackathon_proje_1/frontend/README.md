@@ -48,6 +48,7 @@ Panel istekleri `X-Panel-Anahtari` başlığını gönderir (backend `.env` > `P
 | `skor_bilesenleri` | kartta skor dökümü | `hasar_siddeti_puani`, `kritik_yakinlik_puani`, `aciliyet_puani`, `bildirim_sayisi`'ndan hesaplanır |
 | `foto_url` | kartta fotoğraf | temsilci ihbarın `foto_url`/`foto_yolu`'su |
 | `kok_neden_uyarilari`, `tadilat_talimati`, `en_yakin_kritik_nokta` | kart | satır gizlenir |
+| `inceleme_gerekli`, `celiskili_ihbar_sayisi` | listede ve kartta "⚠ çelişki" | `ihbarlar[].celiski`'den sayılır (yalnız kartta) |
 | `ihbarlar[]`: `bbox`, `guven`, `aciklama`, `risk_ifadeleri`, `celiski`, `derinlik`, `olusturma_zamani` | kartta tespit kutusu, derinlik, bildirim geçmişi, çelişki | satır gizlenir |
 
 ## Kontrol
