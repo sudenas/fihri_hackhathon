@@ -1,7 +1,7 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, kumeyiCoz, mockSifirla, panelAnahtariKaydet,
+  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, kumeyiCoz, incelemeKarar, mockSifirla, panelAnahtariKaydet,
   YetkiHatasi, MOCK, API_URL,
 } from './api';
 import { BIRIMLER, SEVIYE, SEVIYE_RENK } from './sabitler';
@@ -122,6 +122,15 @@ export default function App() {
     () => (durumFiltre === 'kapali' ? kapaliKumeler : tumKumeler).filter((k) => !birim || k.birim === birim),
     [tumKumeler, kapaliKumeler, durumFiltre, birim],
   );
+
+  async function incelemeyiKararla(ihbarId, karar) {
+    const s = await incelemeKarar(ihbarId, karar); // hata olursa kart gösterir
+    setSeciliIhbarId(null);
+    setBilgi(karar === 'onayla'
+      ? `✓ İhbar işe dönüştürüldü${s.kume_id ? ` (iş #${s.kume_id})` : ''}.`
+      : '✕ İhbar reddedildi; iş açılmadı.');
+    yenile();
+  }
 
   async function isiCoz(id, not) {
     const s = await kumeyiCoz(id, not); // hata olursa kart gösterir
@@ -297,7 +306,7 @@ export default function App() {
           seciliIhbar && (
             <aside className="sag">
               <HataSiniri ad="İnceleme kartı" anahtar={seciliIhbar.ihbar_id}>
-                <IncelemeKarti ihbar={seciliIhbar} onKapat={() => setSeciliIhbarId(null)} />
+                <IncelemeKarti ihbar={seciliIhbar} onKapat={() => setSeciliIhbarId(null)} onKarar={incelemeyiKararla} />
               </HataSiniri>
             </aside>
           )

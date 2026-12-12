@@ -79,10 +79,13 @@ function DuzeltilmisSorusu({ sonuc, onCevap }) {
 function Sonuc({ sonuc, onYeni, telefonVar }) {
   const iletildi = sonuc.durum === 'iletildi';
   const kapandi = sonuc.durum === 'eski_goruntu';
+  const reddedildi = sonuc.durum === 'reddedildi'; // ör. yapay zekâ ile üretilmiş görsel
   return (
     <div className="v-sonuc">
-      <div className={`v-tik ${iletildi || kapandi ? '' : 'inceleme'}`}>{iletildi || kapandi ? '✓' : '…'}</div>
-      <h2>{kapandi ? 'Teşekkür ederiz' : 'İhbarınız alındı'}</h2>
+      <div className={`v-tik ${reddedildi ? 'red' : iletildi || kapandi ? '' : 'inceleme'}`}>
+        {reddedildi ? '✕' : iletildi || kapandi ? '✓' : '…'}
+      </div>
+      <h2>{reddedildi ? 'İhbar kaydedilmedi' : kapandi ? 'Teşekkür ederiz' : 'İhbarınız alındı'}</h2>
       <p className="v-soluk">Takip no: <b>{sonuc.ihbar_no}</b></p>
 
       {iletildi && (
@@ -92,7 +95,7 @@ function Sonuc({ sonuc, onYeni, telefonVar }) {
         </div>
       )}
       {sonuc.mesaj && <p className="v-not">{sonuc.mesaj}</p>}
-      {telefonVar && !kapandi && <p className="v-soluk">📱 Arıza giderildiğinde bıraktığınız numaraya SMS gönderilecek.</p>}
+      {telefonVar && !kapandi && !reddedildi && <p className="v-soluk">📱 Arıza giderildiğinde bıraktığınız numaraya SMS gönderilecek.</p>}
 
       <button className="v-buton" onClick={onYeni}>Yeni ihbar gönder</button>
     </div>
