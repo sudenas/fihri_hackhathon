@@ -100,6 +100,12 @@ def kaydet_ve_kumele(ihbar):
 
 def _ozet(k):
     d = {a: v for a, v in k.items() if a != "ihbarlar"}
+    d["telefon_sayisi"] = sum(1 for i in k["ihbarlar"]
+                              if i.get("telefon") and i.get("bildirim_izni") and not i.get("bildirim_gonderildi"))
+    d["kamera_ihbar_sayisi"] = sum(1 for i in k["ihbarlar"] if i.get("kaynak", "vatandas") != "vatandas")
+    d["kaynaklar"] = sorted({i.get("kaynak", "vatandas") for i in k["ihbarlar"]})
+    onceki = _kumeler.get(k.get("onceki_kume_id"))
+    d["onceki_cozulme_zamani"] = onceki.get("cozulme_zamani") if onceki else None
     n = sum(1 for i in k["ihbarlar"] if i.get("celiski"))
     d["celiskili_ihbar_sayisi"], d["inceleme_gerekli"] = n, n > 0
     return d
@@ -108,7 +114,11 @@ def _ozet(k):
 def kumeleri_listele(birim=None, durum="acik"):
     with _kilit:
         ks = [k for k in _kumeler.values() if birim in (None, "", k["birim"]) and durum in (None, k["durum"])]
-        return [_ozet(k) for k in sorted(ks, key=lambda k: -k["oncelik_skoru"])]
+        if durum == "kapali":
+            ks = sorted(ks, key=lambda k: k.get("cozulme_zamani") or "", reverse=True)
+        else:
+            ks = sorted(ks, key=lambda k: -k["oncelik_skoru"])
+        return [_ozet(k) for k in ks]
 
 
 def kume_getir(kume_id):
@@ -116,35 +126,44 @@ def kume_getir(kume_id):
         k = _kumeler.get(kume_id)
         if k is None:
             return None
-        # telefon panele hiç gitmez
-        return {**_ozet(k), "ihbarlar": [{a: v for a, v in i.items() if a != "telefon"} for i in k["ihbarlar"]]}
+        # telefon panele hiç gitmez (KVKK): yalnızca telefon_var
+        return {**_ozet(k), "ihbarlar": [{**{a: v for a, v in i.items() if a != "telefon"},
+                                          "telefon_var": bool(i.get("telefon") and i.get("bildirim_izni"))}
+                                         for i in k["ihbarlar"]]}
 
 
-def kumeyi_coz(kume_id, cozum_notu=None):
+class ZatenKapali(Exception):
+    """Küme daha önce düzeltildi olarak işaretlenmiş."""
+
+
+def kumeyi_coz(kume_id, notu=None):
     with _kilit:
         k = _kumeler.get(kume_id)
         if k is None:
             return None
-        zaten = k["durum"] == "kapali"
-        k["durum"] = "kapali"
-        k["cozulme_zamani"] = k.get("cozulme_zamani") or datetime.now(timezone.utc).isoformat()
-        k["cozum_notu"] = cozum_notu or k.get("cozum_notu")
-        bil = [{"ihbar_id": i.get("ihbar_id"), "telefon": i["telefon"]} for i in k["ihbarlar"]
+        if k["durum"] == "kapali":
+            raise ZatenKapali(kume_id)
+        k.update(durum="kapali", cozulme_zamani=datetime.now(timezone.utc).isoformat(), cozum_notu=notu or None)
+        tel = [{"ihbar_id": i.get("ihbar_id"), "telefon": i["telefon"]} for i in k["ihbarlar"]
                if i.get("bildirim_izni") and i.get("telefon") and not i.get("bildirim_gonderildi")]
-        return {"kume_id": kume_id, "cozulme_zamani": k["cozulme_zamani"], "zaten_kapaliydi": zaten,
-                "sinif": k["sinif"], "birim": k["birim"], "bildirilecekler": bil}
+        return {"kume_id": kume_id, "cozulme_zamani": k["cozulme_zamani"], "sinif": k["sinif"],
+                "birim": k["birim"], "telefonlar": tel}
 
 
-def bildirim_gonderildi_isaretle(ihbar_idleri):
+def sms_gonderildi(ihbar_idleri):
     simdi = datetime.now(timezone.utc).isoformat()
     with _kilit:
         for k in _kumeler.values():
             for i in k["ihbarlar"]:
                 if i.get("ihbar_id") in ihbar_idleri:
-                    i["bildirim_gonderildi"] = simdi
+                    i.update(telefon=None, bildirim_gonderildi=simdi)
 
 
-def yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
+def eski_telefonlari_sil(gun=30):
+    return 0  # sahte kayıtlar bellekte; sunucu kapanınca zaten silinir
+
+
+def yakin_cozulen(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
     kat = _ANA_KATEGORI.get(sinif)
     sinir = datetime.now(timezone.utc) - timedelta(days=gun)
     with _kilit:
@@ -159,6 +178,104 @@ def yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=YARICAP_M):
         k = max(aday, key=lambda k: k["cozulme_zamani"])
         return {"kume_id": k["kume_id"], "cozulme_zamani": k["cozulme_zamani"], "sinif": k["sinif"],
                 "mesafe_m": round(_mesafe(k["enlem"], k["boylam"], enlem, boylam))}
+
+
+def ayni_kaynak_yakinda_var(kaynak_id, sinif, enlem, boylam, gun=7, yaricap_m=YARICAP_M):
+    kat = _ANA_KATEGORI.get(sinif)
+    sinir = (datetime.now(timezone.utc) - timedelta(days=gun)).isoformat()
+    with _kilit:
+        return any(k["durum"] == "acik" and _ANA_KATEGORI.get(k["sinif"]) == kat
+                   and _mesafe(k["enlem"], k["boylam"], enlem, boylam) <= yaricap_m
+                   and any(i.get("kaynak_id") == kaynak_id and (i.get("zaman") or "") >= sinir for i in k["ihbarlar"])
+                   for k in _kumeler.values())
+
+
+# ---------------- kümeye girmeyen ihbarlar ve haftalık analiz (gis/analiz.py'nin bellek içi karşılığı) ----------------
+_kumelenmeyen = {}
+
+
+def kumelenmeyen_kaydet(k):
+    with _kilit:
+        eski = _kumelenmeyen.get(k["ihbar_no"], {})
+        _kumelenmeyen[k["ihbar_no"]] = {
+            "inceleme_durumu": "bekliyor", "karar_zamani": None,
+            "olusturma_zamani": datetime.now(timezone.utc).isoformat(), **eski,
+            **{a: k.get(a) for a in ("ihbar_no", "neden", "sinif", "aciklama", "foto_yolu", "yz_kontrol",
+                                    "enlem", "boylam")},
+            "kaynak": k.get("kaynak") or "vatandas"}
+
+
+def kumelenmeyen_listele(durum="bekliyor"):
+    with _kilit:
+        ks = [dict(k) for k in _kumelenmeyen.values() if durum in (None, k["inceleme_durumu"])]
+    return sorted(ks, key=lambda k: k["olusturma_zamani"], reverse=True)
+
+
+def kumelenmeyen_karar(ihbar_no, durum):
+    with _kilit:
+        k = _kumelenmeyen.get(ihbar_no)
+        if not k or k["inceleme_durumu"] != "bekliyor":
+            return False
+        k.update(inceleme_durumu=durum, karar_zamani=datetime.now(timezone.utc).isoformat())
+        return True
+
+
+def analiz(gun=7):
+    simdi = datetime.now(timezone.utc)
+    sinir = (simdi - timedelta(days=gun)).isoformat()
+    with _kilit:
+        kumeler = list(_kumeler.values())
+        ihbarlar = [i for k in kumeler for i in k["ihbarlar"] if (i.get("zaman") or "") >= sinir]
+        elenen = [u for u in _kumelenmeyen.values() if u["olusturma_zamani"] >= sinir]
+        gelen_disi = [u for u in elenen if u["inceleme_durumu"] != "onaylandi"]  # onaylanan iş olarak sayıldı
+    nedenler, kaynaklar = {}, {}
+    for u in elenen:
+        nedenler[u["neden"]] = nedenler.get(u["neden"], 0) + 1
+    for x in ihbarlar + gelen_disi:
+        kaynaklar[x.get("kaynak", "vatandas")] = kaynaklar.get(x.get("kaynak", "vatandas"), 0) + 1
+
+    def acilis(k):
+        return k["ihbarlar"][0].get("zaman") or ""
+
+    def sure(ks):
+        s = [(datetime.fromisoformat(k["cozulme_zamani"]) - datetime.fromisoformat(acilis(k))).total_seconds() / 3600
+             for k in ks if acilis(k)]
+        return round(sum(s) / len(s), 1) if s else None
+
+    cozulen = [k for k in kumeler if (k.get("cozulme_zamani") or "") >= sinir]
+    acik = [k for k in kumeler if k["durum"] == "acik"]
+    birimler = []
+    for b in sorted({k["birim"] for k in kumeler}):
+        bk = [k for k in kumeler if k["birim"] == b]
+        birimler.append({"birim": b, "yeni_is": sum(acilis(k) >= sinir for k in bk),
+                         "cozulen_is": sum(k in cozulen for k in bk), "acik_is": sum(k in acik for k in bk),
+                         "acil_acik": sum(k in acik and k["oncelik_seviyesi"] == "P1" for k in bk),
+                         "ortalama_cozum_saat": sure([k for k in bk if k in cozulen])})
+    gunluk = []
+    tr = timezone(timedelta(hours=3))
+    for g in range(gun - 1, -1, -1):
+        t = (simdi.astimezone(tr) - timedelta(days=g)).date().isoformat()
+
+        def gunu(z):
+            return bool(z) and datetime.fromisoformat(z).astimezone(tr).date().isoformat() == t
+        gunluk.append({"tarih": t,
+                       "gelen": sum(gunu(i.get("zaman")) for i in ihbarlar) + sum(gunu(u["olusturma_zamani"]) for u in gelen_disi),
+                       "cozulen": sum(gunu(k.get("cozulme_zamani")) for k in kumeler),
+                       "yapay_zeka": sum(gunu(u["olusturma_zamani"]) and u["neden"].startswith("yapay_zeka")
+                                         for u in elenen)})
+    oncelik = {p: sum(k["oncelik_seviyesi"] == p for k in acik) for p in ("P1", "P2", "P3")}
+    return {"donem": {"gun": gun, "baslangic": sinir, "bitis": simdi.isoformat()},
+            "ozet": {"gelen_ihbar": len(ihbarlar) + len(gelen_disi),
+                     "vatandas_ihbari": kaynaklar.get("vatandas", 0),
+                     "kamera_tespiti": sum(v for a, v in kaynaklar.items() if a != "vatandas"),
+                     "ise_donusen_ihbar": len(ihbarlar),
+                     "yeni_is": sum(acilis(k) >= sinir for k in kumeler), "cozulen_is": len(cozulen),
+                     "acik_is": len(acik), "acik_is_oncelik": oncelik, "ortalama_cozum_saat": sure(cozulen),
+                     "yapay_zeka_elenen": nedenler.get("yapay_zeka", 0),
+                     "yapay_zeka_suphesi": nedenler.get("yapay_zeka_suphesi", 0),
+                     "inceleme_bekleyen": sum(u["inceleme_durumu"] == "bekliyor" for u in _kumelenmeyen.values())},
+            "kaynaklar": kaynaklar, "kumelenmeyen_nedenleri": nedenler, "birimler": birimler, "gunluk": gunluk,
+            "not": None}
 
 
 def yogun_bolgeler(birim=None):

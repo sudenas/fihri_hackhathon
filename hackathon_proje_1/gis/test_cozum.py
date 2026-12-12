@@ -1,8 +1,8 @@
-"""Düzeltildi akışı testi (cozum.py, #19): küme kapatma, SMS listesi, yakında düzeltilmiş küme.
+"""Düzeltildi akışı testi (cozum.py, #19/#20): küme kapatma, SMS listesi, yakında düzeltilmiş küme.
 
 İlçe dışında (ENLEM, BOYLAM) çalışır; test kendi eklediği satırları siler.
 """
-from cozum import bildirim_gonderildi_isaretle, kumeyi_coz, yakinda_duzeltilmis
+from cozum import ZatenKapali, kumeyi_coz, sms_gonderildi, yakin_cozulen
 from kumeleme import kaydet_ve_kumele
 from sorgular import kume_detay, kumeleri_listele
 from veritabani import baglan
@@ -50,40 +50,56 @@ try:
     detay = kume_detay(kume_id)
     kontrol("Panel detayında telefon yok",
             all("telefon" not in i for i in detay["ihbarlar"]), list(detay["ihbarlar"][0]))
+    kontrol("telefon_var / telefon_sayisi", [i["telefon_var"] for i in detay["ihbarlar"]] == [True, False, False]
+            and detay["telefon_sayisi"] == 1, (detay["telefon_sayisi"], [i["telefon_var"] for i in detay["ihbarlar"]]))
 
     # Henüz kimse düzeltmedi: soru sorulmaz
-    kontrol("Açık kümede yakinda_duzeltilmis None", yakinda_duzeltilmis("cukur_orta", ENLEM, BOYLAM) is None)
+    kontrol("Açık kümede yakin_cozulen None", yakin_cozulen("cukur_orta", ENLEM, BOYLAM) is None)
 
     # Düzeltildi
     c = kumeyi_coz(kume_id, "TEST: asfalt yamandı")
-    kontrol("Küme kapandı, zaten_kapaliydi False", c and c["zaten_kapaliydi"] is False, c and c["zaten_kapaliydi"])
-    kontrol("Bildirilecek yalnız izinli ihbar",
-            c and [b["telefon"] for b in c["bildirilecekler"]] == [TELEFON], c and c["bildirilecekler"])
+    kontrol("Küme kapandı", c is not None and c["kume_id"] == kume_id, c)
+    kontrol("SMS listesinde yalnız izinli ihbar",
+            c and [b["telefon"] for b in c["telefonlar"]] == [TELEFON], c and c["telefonlar"])
     kontrol("Açık listeden çıktı", all(k["id"] != kume_id for k in kumeleri_listele()))
     d = kume_detay(kume_id)
     kontrol("Detayda durum/çözüm notu", (d["durum"], d["cozum_notu"]) == ("kapali", "TEST: asfalt yamandı"),
             (d["durum"], d["cozum_notu"]))
 
-    # SMS gönderildi işaretlenince ikinci kapatmada tekrar listelenmez; çözülme zamanı korunur
-    bildirim_gonderildi_isaretle([b["ihbar_id"] for b in c["bildirilecekler"]])
-    c2 = kumeyi_coz(kume_id)
-    kontrol("2. kapatma: zaten kapalı, SMS listesi boş",
-            c2["zaten_kapaliydi"] and c2["bildirilecekler"] == [], (c2["zaten_kapaliydi"], c2["bildirilecekler"]))
+    kontrol("Kapalı listede en üstte", kumeleri_listele(durum="kapali")[0]["id"] == kume_id)
+
+    # SMS kuyruğa alınınca numara silinir (KVKK)
+    sms_gonderildi([b["ihbar_id"] for b in c["telefonlar"]])
+    with baglan() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM ihbarlar WHERE kume_id = %s AND telefon IS NOT NULL", (kume_id,))
+        kalan = cur.fetchone()[0]
+        cur.execute("SELECT count(*) FROM ihbarlar WHERE kume_id = %s AND bildirim_gonderildi IS NOT NULL", (kume_id,))
+        gonderilen = cur.fetchone()[0]
+    conn.close()
+    kontrol("SMS sonrası numara silindi", (kalan, gonderilen) == (0, 1), (kalan, gonderilen))
+
+    # İkinci kapatma: ZatenKapali; çözülme zamanı ve not korunur
+    try:
+        kumeyi_coz(kume_id)
+        kontrol("2. kapatma ZatenKapali", False, "hata yok")
+    except ZatenKapali:
+        kontrol("2. kapatma ZatenKapali", True)
+    d2 = kume_detay(kume_id)
     kontrol("Çözülme zamanı ve not korunuyor",
-            c2["cozulme_zamani"] == c["cozulme_zamani"] and kume_detay(kume_id)["cozum_notu"] == "TEST: asfalt yamandı")
+            d2["cozulme_zamani"] == d["cozulme_zamani"] and d2["cozum_notu"] == "TEST: asfalt yamandı")
 
     # Yakında düzeltilmiş: 10 m içinde aynı kategori bulunur; 100 m ötede ve başka kategoride bulunmaz
-    y = yakinda_duzeltilmis("cukur_yuzeysel", ENLEM + 10 * METRE_ENLEM, BOYLAM)
+    y = yakin_cozulen("cukur_yuzeysel", ENLEM + 10 * METRE_ENLEM, BOYLAM)
     kontrol("10 m içinde düzeltilmiş çukur bulunuyor", y and y["kume_id"] == kume_id, y)
-    kontrol("100 m ötede None", yakinda_duzeltilmis("cukur_orta", ENLEM + 100 * METRE_ENLEM, BOYLAM) is None)
-    kontrol("Başka kategori (su) None", yakinda_duzeltilmis("su_arizasi", ENLEM, BOYLAM) is None)
-    kontrol("Bilinmeyen sınıf None", yakinda_duzeltilmis("yangin", ENLEM, BOYLAM) is None)
+    kontrol("100 m ötede None", yakin_cozulen("cukur_orta", ENLEM + 100 * METRE_ENLEM, BOYLAM) is None)
+    kontrol("Başka kategori (su) None", yakin_cozulen("su_arizasi", ENLEM, BOYLAM) is None)
+    kontrol("Bilinmeyen sınıf None", yakin_cozulen("yangin", ENLEM, BOYLAM) is None)
 
     # 14 günden eski çözüm sayılmaz
     with baglan() as conn, conn.cursor() as cur:
         cur.execute("UPDATE kumeler SET cozulme_zamani = now() - interval '15 days' WHERE id = %s", (kume_id,))
     conn.close()
-    kontrol("15 gün önce düzeltilen None", yakinda_duzeltilmis("cukur_orta", ENLEM, BOYLAM) is None)
+    kontrol("15 gün önce düzeltilen None", yakin_cozulen("cukur_orta", ENLEM, BOYLAM) is None)
     with baglan() as conn, conn.cursor() as cur:
         cur.execute("UPDATE kumeler SET cozulme_zamani = now() WHERE id = %s", (kume_id,))
     conn.close()
@@ -93,8 +109,10 @@ try:
     kume_idler.append(yeni["kume_id"])
     kontrol("Kapalı kümeye eklenmez, yeni küme açılır", yeni["yeni_mi"] and yeni["kume_id"] != kume_id,
             (yeni["yeni_mi"], yeni["kume_id"]))
-    kontrol("Yeni küme öncekine bağlı", kume_detay(yeni["kume_id"])["onceki_kume_id"] == kume_id)
-    kontrol("Açık küme varken soru sorulmaz", yakinda_duzeltilmis("cukur_orta", ENLEM, BOYLAM) is None)
+    yd = kume_detay(yeni["kume_id"])
+    kontrol("Yeni küme öncekine bağlı", yd["onceki_kume_id"] == kume_id and yd["onceki_cozulme_zamani"] == kume_detay(kume_id)["cozulme_zamani"],
+            (yd["onceki_kume_id"], yd["onceki_cozulme_zamani"]))
+    kontrol("Açık küme varken soru sorulmaz", yakin_cozulen("cukur_orta", ENLEM, BOYLAM) is None)
 finally:
     with baglan() as conn, conn.cursor() as cur:
         cur.execute("DELETE FROM ihbarlar WHERE kume_id = ANY(%s)", (kume_idler,))

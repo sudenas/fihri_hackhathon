@@ -24,10 +24,10 @@ def telefon_duzelt(ham):
 
 
 def maskele(tel):
-    """+905321234567 -> 0532 *** ** 67"""
+    """+905321234567 -> +9053*** ** 67"""
     if not tel or len(tel) < 13:
         return "***"
-    return f"0{tel[3:6]} *** ** {tel[-2:]}"
+    return f"{tel[:5]}*** ** {tel[-2:]}"
 
 
 def sms_gonder(telefon, mesaj):

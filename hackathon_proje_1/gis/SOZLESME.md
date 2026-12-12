@@ -151,10 +151,66 @@ uvicorn api:app --reload --port 8000 # belgeler: /docs, harita: /harita
 Demo ilçesi Karabük merkez. Bu alanın dışındaki ihbarlar da çalışır, yalnızca yakınlık puanları 0 olur.
 
 
-## Düzeltildi akışı (gis/cozum.py, init/04_cozum_bildirim.sql)
+## Düzeltildi akışı (#20: gis/cozum.py, init/04_cozum_telefon.sql)
 
-- `kumeyi_coz(kume_id, cozum_notu)`: kümeyi kapatır (`durum='kapali'`, `cozulme_zamani=now()`), telefon bırakıp izin veren ve henüz bildirim almamış ihbarları döndürür. Küme yoksa `None`.
-- `bildirim_gonderildi_isaretle(ihbar_idleri)`: `ihbarlar.bildirim_gonderildi` doldurulur.
-- `yakinda_duzeltilmis(sinif, enlem, boylam, gun=14, yaricap_m=15)`: aynı kategoride, yakında, son 14 günde düzeltilmiş en yeni küme ya da `None`.
+- `kumeyi_coz(kume_id, notu=None)`: `durum='kapali'`, `cozulme_zamani=now()`. Dönüş `{"kume_id", "cozulme_zamani", "sinif", "birim", "telefonlar": [{"ihbar_id", "telefon"}]}`; küme yoksa `None`, zaten kapalıysa `ZatenKapali`.
+- `sms_gonderildi(ihbar_idleri)`: numara silinir (`telefon = NULL`), `bildirim_gonderildi = now()`.
+- `yakin_cozulen(sinif, enlem, boylam, gun=14, yaricap_m=15)`: aynı kategoride, yarıçap içinde açık küme yoksa son 14 günde kapanmış en yeni küme; yoksa `None`.
+- `eski_telefonlari_sil(gun=30)`: iş kapanmasa da numara 30 gün sonra silinir (backend açılışta çağırır).
 - Yeni ihbar alanları: `telefon` (yalnızca `bildirim_izni` true ise saklanır), `bildirim_izni`, `onceki_kume_id` (yeni kümeye yazılır).
-- Panel sorguları telefonu **okumaz**; yalnızca `bildirim_izni` ve `bildirim_gonderildi` döner.
+- Liste/detay çıktısına eklenenler: `cozulme_zamani`, `cozum_notu`, `onceki_kume_id`, `onceki_cozulme_zamani`, `telefon_sayisi`; ihbar satırlarında `telefon_var`, `bildirim_gonderildi`. **Numaranın kendisi hiçbir panel çıktısında yok.**
+- `kumeleri_listele(durum='kapali')` `cozulme_zamani DESC` sıralı.
+
+
+## Kamera incelemesi (gis/kamera.py, init/05_kaynak.sql)
+
+- Yeni ihbar alanları: `kaynak` (`vatandas` | `kamera_kamyon` | `kamera_saha`, varsayılan `vatandas`), `kaynak_id` (ör. "Kamyon 12"), `cekim_zamani`.
+- `ayni_kaynak_yakinda_var(kaynak_id, sinif, enlem, boylam, gun=7)`: aynı kamera aynı açık kümeye son 7 günde zaten ihbar düşürdüyse True; backend o kareyi eklemez (skor tek kamyonla şişmesin).
+- Liste/detay çıktısına: `kamera_ihbar_sayisi`, `kaynaklar` (kümedeki kaynak türleri); ihbar satırlarında `kaynak`, `kaynak_id`, `cekim_zamani`.
+
+## Yapay zekâ fotoğraf kontrolü ve haftalık analiz (gis/analiz.py, init/06_kumelenmeyen.sql)
+Backend her vatandaş fotoğrafını dört katmanla kontrol eder (`backend/app/yz_tespit.py`):
+1. **C2PA / Content Credentials** (`c2pa-python`): OpenAI, Adobe, Google, Microsoft gibi üreticilerin gömdüğü köken bilgisi.
+2. **Meta veri**: XMP'deki IPTC `DigitalSourceType`, EXIF `Software` (Midjourney, DALL-E ...), Stable Diffusion PNG parametreleri.
+3. **Görünmez filigran** (SynthID'nin açık kaynak karşılıkları): Stable Diffusion DWT-DCT filigranı (`invisible-watermark`,
+   kesin kanıt ama JPEG'e kaydedilince kaybolur) ve Adobe TrustMark (`trustmark`, Content Credentials'ın kalıcı filigranı;
+   JPEG + küçültmeye dayanır, yalnızca şüphe).
+4. **Sınıflandırıcı model** (`YZ_MODEL`, Hugging Face): imzası silinmiş görseller için olasılık.
+
+Ölçümler (200 gerçek yol fotoğrafı): katman 1–3 hiç yanlış alarm vermedi. Model (`haywoodsloan/ai-image-detector-deploy`,
+eşik 0.90) 2/200 gerçek fotoğrafı şüpheli saydı; yapay zekâ örneklerinin %30'unu yakaladı.
+
+| Karar | Ne olur | Vatandaşa `durum` |
+|---|---|---|
+| `yapay` (1, 2 ya da SD filigranı: `trainedAlgorithmicMedia`, üretici izi) | İş açılmaz, `kumelenmeyen_ihbarlar`'a `neden='yapay_zeka'`, `inceleme_durumu='kapandi'` | `reddedildi` |
+| `supheli` (TrustMark filigranı, model eşiği aştı ya da köken "bilgisayar üretimi") | İş açılmaz, `neden='yapay_zeka_suphesi'`, belediye onaylar/reddeder | `inceleme` |
+| `temiz` | Normal akış; sonuç `sahte_kontrol.yapay_zeka` içinde saklanır | `iletildi` |
+
+Google SynthID filigranını okuyan açık bir geliştirici API'si olmadığı için kullanılmıyor.
+`yapay_zeka` alanı: `{karar, kanit: c2pa|meta|filigran|model, skor, uretici, filigran: {tur, kimlik, sema} | null, aciklama}`.
+
+**`kumelenmeyen_ihbarlar`** tablosu kümeye girmeyen her ihbarı kalıcı tutar (önceden yalnız bellekteydi):
+`neden` = yapay_zeka | yapay_zeka_suphesi | tespit_yok | kayit_hatasi | cozulen_yer_belirsiz | eski_goruntu,
+`inceleme_durumu` = bekliyor | onaylandi | reddedildi | kapandi.
+
+| Uç | Açıklama |
+|---|---|
+| `GET /panel/inceleme?durum=bekliyor\|onaylandi\|reddedildi\|kapandi\|tum` | Eski alanlara ek: `kaynak`, `inceleme_durumu`, `yapay_zeka` {karar, kanit, skor, uretici, aciklama}, `ise_donusturulebilir` |
+| `POST /panel/inceleme/{ihbar_id}/onayla` | İhbarı işe dönüştürür → `{durum:"onaylandi", kume_id}`. Arıza tespiti yoksa ya da sunucu yeniden başladıysa 409 |
+| `POST /panel/inceleme/{ihbar_id}/reddet` | `{durum:"reddedildi"}`; bekleyen değilse 404 |
+| `GET /panel/analiz?gun=7` (1–90) | Dönem özeti, aşağıda |
+
+`GET /panel/analiz` yanıtı:
+```json
+{"donem": {"gun": 7, "baslangic": "...", "bitis": "..."},
+ "ozet": {"gelen_ihbar": 37, "vatandas_ihbari": 37, "kamera_tespiti": 0, "ise_donusen_ihbar": 33,
+          "yeni_is": 23, "cozulen_is": 0, "acik_is": 23, "acik_is_oncelik": {"P1": 1, "P2": 13, "P3": 9},
+          "ortalama_cozum_saat": null, "yapay_zeka_elenen": 2, "yapay_zeka_suphesi": 2, "inceleme_bekleyen": 1},
+ "kaynaklar": {"vatandas": 37},
+ "kumelenmeyen_nedenleri": {"yapay_zeka": 2, "yapay_zeka_suphesi": 2, "tespit_yok": 1},
+ "birimler": [{"birim": "Fen İşleri Müdürlüğü", "yeni_is": 14, "cozulen_is": 0, "acik_is": 14, "acil_acik": 1,
+               "ortalama_cozum_saat": null}],
+ "gunluk": [{"tarih": "2026-12-12", "gelen": 37, "cozulen": 0, "yapay_zeka": 4}],
+ "not": null}
+```
+`gelen_ihbar` = işe dönüşen ihbarlar + kümeye girmeyenler (onaylanan ihbar bir kez sayılır).

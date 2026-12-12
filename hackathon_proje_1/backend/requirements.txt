@@ -8,3 +8,8 @@ torch
 pillow
 numpy
 opencv-python-headless
+# Yapay zekâ ile üretilmiş fotoğraf kontrolü (backend/app/yz_tespit.py)
+c2pa-python>=0.39
+invisible-watermark>=0.2
+# Windows'ta kurulum hatası verirse: PYTHONUTF8=1 pip install trustmark
+trustmark>=0.9

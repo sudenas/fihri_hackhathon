@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
-from . import ayarlar, bildirim, derinlik, goruntu, moduller, sahte
+from . import ayarlar, bildirim, derinlik, goruntu, moduller, sahte, yz_tespit
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
@@ -41,6 +41,9 @@ async def omur(_app):
         log.info("Aciliyet modülü hazır: %s (%s)", moduller.ACILIYET_KAYNAK, kaynak)
     except Exception:
         log.exception("Aciliyet modülü ısıtılamadı")
+    log.info("Yapay zekâ fotoğraf kontrolü: C2PA + meta veri%s%s",
+             " + filigran (SD, TrustMark)" if yz_tespit.filigran_hazir() else "",
+             f" + {ayarlar.YZ_MODEL}" if yz_tespit.model_hazir() else " (model yok)")
     # Veritabanı (#10): ulaşılamıyorsa demo durmasın, sahte kümelemeye geç; ulaşılıyorsa geçişleri uygula
     db = moduller.veritabani_var()
     if db is False:
@@ -52,6 +55,12 @@ async def omur(_app):
                 log.info("Veritabanı geçişleri uygulandı: %s", ", ".join(uygulanan))
         except Exception:
             log.exception("Veritabanı geçişleri uygulanamadı")
+    try:  # #20 KVKK: iş kapanmasa da telefon numaraları 30 gün sonra silinir
+        n = moduller.eski_telefonlari_sil()
+        if n:
+            log.info("%d eski telefon numarası silindi", n)
+    except Exception:
+        log.exception("Eski telefon numaraları silinemedi")
     yield
 
 
@@ -67,8 +76,9 @@ KATEGORI_ADI = {"cukur": "Yol çukuru", "su_arizasi": "Su arızası",
 
 # Vatandaşın gönderdiği tam analiz sonuçları (panel ayrıntısı ve inceleme listesi için). Bellekte tutulur.
 _analizler = {}
-# "Bu yer yakın zamanda düzeltildi" sorusuna yanıt bekleyen ihbarlar: ihbar_id -> {"ihbar", "duzeltilen"}
+# "Bu yer yakın zamanda düzeltildi" sorusuna onay bekleyen ihbarlar (#20): ihbar_id -> {"ihbar", "cozulen", "zaman"}
 _bekleyen = {}
+ONAY_SURESI = timedelta(minutes=30)
 TR = timezone(timedelta(hours=3))  # Türkiye saati (yaz saati yok)
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
          "Kasım", "Aralık"]
@@ -107,8 +117,24 @@ def _iletildi_yaniti(ihbar_id, ana, ek=""):
             "mesaj": f"İhbarınız alındı ve {ana['birim']}'ne iletildi.{ek} Teşekkür ederiz."}
 
 
-ESKI_GORUNTU_MESAJI = ("Teşekkür ederiz. Bu noktadaki arıza sizin fotoğrafınızdan sonra düzeltilmiş görünüyor; "
-                       "yeni bir iş açılmadı. Sorun devam ediyorsa güncel bir fotoğrafla tekrar bildirebilirsiniz.")
+def _kumelenmeyen_yaz(ihbar_id, neden, kapat=False):
+    """Kümeye girmeyen ihbarı kalıcı kayda yazar (panel incelemesi ve haftalık analiz için). Hata akışı durdurmaz."""
+    k = _analizler.get(ihbar_id, {})
+    k["inceleme_nedeni"] = neden
+    try:
+        moduller.kumelenmeyen_kaydet({"ihbar_no": ihbar_id, "neden": neden, "kaynak": k.get("kaynak", "vatandas"),
+                                      "sinif": k.get("sinif"), "aciklama": k.get("aciklama"),
+                                      "foto_yolu": k.get("foto_url"), "yz_kontrol": k.get("yapay_zeka"),
+                                      "enlem": k.get("enlem"), "boylam": k.get("boylam")})
+        if kapat:
+            moduller.kumelenmeyen_karar(ihbar_id, "kapandi")
+    except Exception:
+        log.exception("Kümeye girmeyen ihbar kaydedilemedi (%s)", neden)
+
+
+YZ_RED_MESAJI = ("Gönderdiğiniz görsel yapay zekâ ile üretilmiş görünüyor, bu yüzden ihbar olarak kaydedilmedi. "
+                 "Arızayı gördüyseniz yerinde çektiğiniz bir fotoğrafla tekrar gönderebilirsiniz.")
+ESKI_GORUNTU_MESAJI = "Teşekkür ederiz. Bu arıza fotoğrafınızdan sonra giderilmiş görünüyor; yeni bir iş açılmadı."
 TEKRAR_KONTROL_SAYISI = 500  # sahte ihbar kontrolünde karşılaştırılan son fotoğraf sayısı
 
 
@@ -146,7 +172,19 @@ def saglik():
             "aciliyet_kaynak": moduller.ACILIYET_KAYNAK, "gis_kaynak": moduller.GIS_KAYNAK,
             "veritabani": moduller.veritabani_var(),
             "sahte_ihbar_kontrolu": moduller.sahte_ihbar_kontrol is not None,
-            "inceleme_bekleyen": sum(1 for k in _analizler.values() if k["kume"] is None and k.get("inceleme_nedeni"))}
+            "kamera_ucu": bool(ayarlar.KAMERA_ANAHTARI),
+            "yapay_zeka_kontrolu": {"c2pa": True, "meta_veri": True, "filigran": yz_tespit.filigran_hazir(),
+                                    "model": ayarlar.YZ_MODEL if yz_tespit.model_hazir() else None,
+                                    "esik": ayarlar.YZ_ESIK},
+            "inceleme_bekleyen": _bekleyen_sayisi()}
+
+
+def _bekleyen_sayisi():
+    try:
+        return len(moduller.kumelenmeyen_listele("bekliyor"))
+    except Exception:
+        return sum(1 for k in _analizler.values() if k["kume"] is None and k.get("inceleme_nedeni")
+                   and k.get("sonuc") not in ("kapandi", "elendi"))
 
 
 # ---------------- vatandaş ----------------
@@ -160,9 +198,9 @@ def ihbar_olustur(foto: UploadFile = File(...),
                   bildirim_izni: bool = Form(False, description="Telefonun yalnızca bu bildirim için kullanılmasına izin")):
     """Vatandaş ihbarı. Yanıt yalnızca onay bilgisidir; skor, küme, derinlik panelde görünür.
 
-    durum: "iletildi" | "inceleme" | "soru" | "eski_goruntu".
-    "soru" ise aynı noktada yakın zamanda düzeltilmiş bir arıza var: vatandaş
-    POST /ihbar/{ihbar_no}/yanit ile "evet" | "hayir" | "emin_degilim" yanıtlar.
+    durum: "iletildi" | "inceleme" | "onay_gerekli" | "kapandi".
+    "onay_gerekli" ise aynı noktada son 14 günde düzeltilmiş aynı tür arıza var (#20): vatandaş
+    POST /ihbar/{ihbar_no}/onay ile {"sonra_mi": true | false | null} yanıtlar.
     """
     tel = None
     if telefon.strip():
@@ -182,6 +220,23 @@ def ihbar_olustur(foto: UploadFile = File(...),
     yol = ayarlar.YUKLEME_KLASORU / f"{ihbar_id}{uzanti}"
     yol.write_bytes(veri)
     foto_url = f"/panel/foto/{yol.name}"
+
+    # Yapay zekâ ile üretilmiş görsel kontrolü. İmza/meta veri kanıtı kesindir: iş açılmaz.
+    # Model şüphesi kesin değildir: ihbar insan incelemesine düşer, belediye onaylarsa iş açılır.
+    yz = None
+    try:
+        yz = yz_tespit.kontrol(veri, foto.content_type)
+    except Exception:
+        log.exception("Yapay zekâ fotoğraf kontrolü başarısız; ihbar normal akışla devam ediyor")
+    if yz and yz["karar"] == "yapay":
+        _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": datetime.now(timezone.utc).isoformat(),
+                                "enlem": enlem, "boylam": boylam, "aciklama": aciklama, "foto_url": foto_url,
+                                "goruntu": None, "aciliyet": {}, "sahte_kontrol": None, "kume": None,
+                                "inceleme_nedeni": "yapay_zeka", "sonuc": "elendi", "yapay_zeka": yz,
+                                "sinif": None, "telefon_var": False}
+        _kumelenmeyen_yaz(ihbar_id, "yapay_zeka", kapat=True)
+        log.info("İhbar %s elendi: %s", ihbar_id, yz["aciklama"])
+        return {"ihbar_no": ihbar_id, "durum": "reddedildi", "mesaj": YZ_RED_MESAJI}
 
     try:
         g = goruntu.analiz_goruntu(yol)
@@ -205,10 +260,12 @@ def ihbar_olustur(foto: UploadFile = File(...),
     if moduller.sahte_ihbar_kontrol is not None:
         try:
             onceki = [k["sahte_kontrol"]["foto_hash"] for k in list(_analizler.values())[-TEKRAR_KONTROL_SAYISI:]
-                      if k.get("sahte_kontrol")]
+                      if (k.get("sahte_kontrol") or {}).get("foto_hash")]
             sahte_kontrol = moduller.sahte_ihbar_kontrol(yol, enlem, boylam, onceki)
         except Exception:
             log.exception("Sahte ihbar kontrolü başarısız")
+    if yz:  # panelde rozet ve analiz için ihbarla birlikte saklanır
+        sahte_kontrol = {**(sahte_kontrol or {}), "yapay_zeka": yz}
 
     kume, inceleme_nedeni = None, None
     if ana is None:
@@ -231,35 +288,44 @@ def ihbar_olustur(foto: UploadFile = File(...),
     _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
                             "aciklama": aciklama, "foto_url": foto_url, "goruntu": g,
                             "aciliyet": a, "sahte_kontrol": sahte_kontrol, "kume": None,
-                            "inceleme_nedeni": inceleme_nedeni, "sonuc": None,
-                            "telefon": bildirim.maskele(tel) if tel else None}
+                            "inceleme_nedeni": inceleme_nedeni, "sonuc": None, "yapay_zeka": yz,
+                            "sinif": ana["sinif"] if ana else None,
+                            "telefon_var": tel is not None}  # numara panele hiç gitmez (KVKK)
+
+    if ana is not None and yz and yz["karar"] == "supheli":
+        _analizler[ihbar_id]["ihbar"] = ihbar  # belediye onaylarsa bu ihbarla iş açılır
+        _kumelenmeyen_yaz(ihbar_id, "yapay_zeka_suphesi")
+        return {"ihbar_no": ihbar_id, "durum": "inceleme",
+                "mesaj": "İhbarınız alındı. Ekiplerimiz fotoğrafı inceledikten sonra işleme alınacak. Teşekkür ederiz."}
 
     if ana is not None:
-        # Aynı noktada yakın zamanda düzeltilmiş arıza var mı?
-        duzeltilen = None
+        # #20: aynı noktada aynı tür arıza son 14 günde düzeltildiyse kümelemeden önce vatandaşa sor
+        cozulen = None
         try:
-            duzeltilen = moduller.yakinda_duzeltilmis(ana["sinif"], enlem, boylam)
+            cozulen = moduller.yakin_cozulen(ana["sinif"], enlem, boylam)
         except Exception:
-            log.exception("Yakında düzeltilmiş küme sorgusu başarısız; normal akışla devam")
-        if duzeltilen:
-            _analizler[ihbar_id]["duzeltilen_kume"] = duzeltilen
+            log.exception("Yakında çözülen küme sorgusu başarısız; normal akışla devam")
+        if cozulen:
+            _analizler[ihbar_id]["cozulen_kume"] = cozulen
+            kategori = KATEGORI_ADI.get(ana["ana_kategori"], ana["ana_kategori"])
             exif = _exif_tarihi(sahte_kontrol)
-            if exif and exif < datetime.fromisoformat(duzeltilen["cozulme_zamani"]):
+            if exif and exif < datetime.fromisoformat(cozulen["cozulme_zamani"]):
                 # Fotoğraf düzeltmeden önce çekilmiş: sormadan eski görüntü say
-                _analizler[ihbar_id]["sonuc"] = "eski_goruntu"
-                return {"ihbar_no": ihbar_id, "durum": "eski_goruntu", "mesaj": ESKI_GORUNTU_MESAJI}
-            _bekleyen[ihbar_id] = {"ihbar": ihbar, "duzeltilen": duzeltilen}
-            _analizler[ihbar_id]["sonuc"] = "soru_bekliyor"
-            tarih = _tarih_yaz(duzeltilen["cozulme_zamani"])
-            return {"ihbar_no": ihbar_id, "durum": "soru",
-                    "duzeltme_tarihi": duzeltilen["cozulme_zamani"],
-                    "soru": (f"Bu noktadaki {SINIF_ADI.get(duzeltilen['sinif'], 'arıza')} {tarih} tarihinde "
-                             f"düzeltildi. Fotoğrafı bu tarihten sonra mı çektiniz?"),
-                    "secenekler": {"evet": "Evet, düzeltmeden sonra çektim",
-                                   "hayir": "Hayır, daha önce çekmiştim",
-                                   "emin_degilim": "Emin değilim"}}
+                _analizler[ihbar_id]["sonuc"] = "kapandi"
+                _kumelenmeyen_yaz(ihbar_id, "eski_goruntu", kapat=True)
+                return {"ihbar_no": ihbar_id, "durum": "kapandi", "mesaj": ESKI_GORUNTU_MESAJI}
+            _bekleyen[ihbar_id] = {"ihbar": ihbar, "cozulen": cozulen, "zaman": datetime.now(timezone.utc)}
+            _analizler[ihbar_id]["sonuc"] = "onay_bekliyor"
+            return {"ihbar_no": ihbar_id, "durum": "onay_gerekli", "kategori": kategori, "birim": ana["birim"],
+                    "cozulme_zamani": cozulen["cozulme_zamani"], "mesafe_m": cozulen["mesafe_m"],
+                    "mesaj": (f"Bu noktadaki {SINIF_ADI.get(ana['sinif'], 'arıza')} "
+                              f"{_tarih_yaz(cozulen['cozulme_zamani'])} tarihinde düzeltildi olarak işaretlendi.")}
         kume, inceleme_nedeni = _kaydet(ihbar)
         _analizler[ihbar_id].update(kume=kume, inceleme_nedeni=inceleme_nedeni)
+        if inceleme_nedeni:
+            _analizler[ihbar_id]["ihbar"] = ihbar
+    if inceleme_nedeni:
+        _kumelenmeyen_yaz(ihbar_id, inceleme_nedeni)
 
     if inceleme_nedeni == "kayit_hatasi":
         return {"ihbar_no": ihbar_id, "durum": "inceleme",
@@ -272,47 +338,144 @@ def ihbar_olustur(foto: UploadFile = File(...),
     return _iletildi_yaniti(ihbar_id, ana)
 
 
-class Yanit(BaseModel):
-    cevap: Literal["evet", "hayir", "emin_degilim"]
+class Onay(BaseModel):
+    sonra_mi: bool | None = Field(..., description="true: düzeltmeden sonra çektim, false: önce, null: emin değilim")
 
 
-@app.post("/ihbar/{ihbar_id}/yanit", tags=["vatandaş"])
-def ihbar_yanit(ihbar_id: str, y: Yanit):
-    """"Bu yer yakın zamanda düzeltildi; fotoğrafı bu tarihten sonra mı çektiniz?" sorusunun yanıtı.
+@app.post("/ihbar/{ihbar_id}/onay", tags=["vatandaş"])
+def ihbar_onay(ihbar_id: str, o: Onay):
+    """#20: "Fotoğrafı bu tarihten sonra mı çektiniz?" sorusunun yanıtı (30 dk geçerli).
 
-    evet: yeniden bozulma, yeni iş açılır (onceki_kume_id ile işaretli).
-    hayir: eski görüntü, iş açılmaz.
-    emin_degilim: ihbar "İnceleme bekleyen" listesine düşer.
+    true: yeniden bozulmuş, yeni iş açılır (onceki_kume_id ile). false: eski görüntü, iş açılmaz.
+    null: emin değil, ihbar "İnceleme bekleyen" listesine düşer.
     """
     b = _bekleyen.pop(ihbar_id, None)
-    if b is None:
-        raise HTTPException(404, "Yanıt bekleyen böyle bir ihbar yok.")
+    if b is None or datetime.now(timezone.utc) - b["zaman"] > ONAY_SURESI:
+        if b is not None:
+            _analizler.get(ihbar_id, {}).update(sonuc=None, ihbar=b["ihbar"])
+            _kumelenmeyen_yaz(ihbar_id, "cozulen_yer_belirsiz")
+        raise HTTPException(404, "Onay bekleyen böyle bir ihbar yok ya da süresi doldu.")
     kayit = _analizler.get(ihbar_id, {})
-    kayit["yanit"] = y.cevap
+    kayit["sonra_mi"] = o.sonra_mi
     ihbar = b["ihbar"]
-    ana = {"ana_kategori": ihbar["ana_kategori"], "birim": ihbar["birim"]}
-    if y.cevap == "hayir":
-        kayit["sonuc"] = "eski_goruntu"
-        return {"ihbar_no": ihbar_id, "durum": "eski_goruntu", "mesaj": ESKI_GORUNTU_MESAJI}
-    if y.cevap == "emin_degilim":
-        kayit.update(sonuc=None, inceleme_nedeni="duzeltme_sonrasi_belirsiz")
+    if o.sonra_mi is False:
+        kayit["sonuc"] = "kapandi"
+        _kumelenmeyen_yaz(ihbar_id, "eski_goruntu", kapat=True)
+        return {"ihbar_no": ihbar_id, "durum": "kapandi", "mesaj": ESKI_GORUNTU_MESAJI}
+    if o.sonra_mi is None:
+        kayit.update(sonuc=None, ihbar=ihbar)
+        _kumelenmeyen_yaz(ihbar_id, "cozulen_yer_belirsiz")
         return {"ihbar_no": ihbar_id, "durum": "inceleme",
                 "mesaj": "İhbarınız alındı. Ekiplerimiz noktayı kontrol edecek. Teşekkür ederiz."}
-    ihbar["onceki_kume_id"] = b["duzeltilen"]["kume_id"]
+    ihbar["onceki_kume_id"] = b["cozulen"]["kume_id"]
     kume, neden = _kaydet(ihbar)
-    kayit.update(kume=kume, inceleme_nedeni=neden, sonuc="yeniden_bozulma" if kume else None)
+    kayit.update(kume=kume, inceleme_nedeni=neden, sonuc="yeniden_bozuldu" if kume else None)
     if neden:
+        kayit["ihbar"] = ihbar
+        _kumelenmeyen_yaz(ihbar_id, neden)
         return {"ihbar_no": ihbar_id, "durum": "inceleme",
                 "mesaj": "İhbarınız alındı. Ekiplerimiz en kısa sürede inceleyecek. Teşekkür ederiz."}
-    return _iletildi_yaniti(ihbar_id, ana, " Bu nokta daha önce düzeltilmişti; yeniden bozulma olarak işaretlendi.")
+    return _iletildi_yaniti(ihbar_id, {"ana_kategori": ihbar["ana_kategori"], "birim": ihbar["birim"]})
+
+
+# ---------------- kamera incelemesi (kamyon / saha kameraları) ----------------
+_kamera_basligi = APIKeyHeader(name="X-Kamera-Anahtari", auto_error=False)
+KAYNAK_ADI = {"kamyon": "kamera_kamyon", "saha": "kamera_saha"}
+
+
+def kamera_yetkisi(anahtar: str | None = Security(_kamera_basligi)):
+    if not ayarlar.KAMERA_ANAHTARI:
+        raise HTTPException(503, "Kamera ucu kapalı: KAMERA_ANAHTARI ayarlanmamış.")
+    if not anahtar or not secrets.compare_digest(anahtar, ayarlar.KAMERA_ANAHTARI):
+        raise HTTPException(401, "Kamera anahtarı eksik ya da yanlış.")
+
+
+@app.post("/kamera/kare", tags=["kamera"], dependencies=[Depends(kamera_yetkisi)])
+def kamera_karesi(foto: UploadFile = File(...),
+                  enlem: float = Form(..., ge=-90, le=90),
+                  boylam: float = Form(..., ge=-180, le=180),
+                  kaynak: Literal["kamyon", "saha"] = Form(...),
+                  kaynak_id: str = Form(..., min_length=1, max_length=100, description="Ör. 'Kamyon 12'"),
+                  cekim_zamani: datetime | None = Form(None, description="Karenin çekildiği an (ISO 8601)")):
+    """Haftalık kamera taramasından tek kare (scripts/kamera_tarama.py gönderir).
+
+    Yalnızca belediye içi: vatandaş ekranında hiç görünmez, panelde "kamera incelemesiyle bulundu" olur.
+    durum: eklendi | tespit_yok | zaten_kayitli | duzeltmeden_once.
+    Tespit olmayan kareler saklanmaz (KVKK: kimse bakmadan insan/plaka görüntüsü biriktirilmez).
+    """
+    uzanti = IZINLI_TURLER.get(foto.content_type or "")
+    if uzanti is None:
+        raise HTTPException(415, "Kare JPEG, PNG ya da WEBP olmalı.")
+    veri = foto.file.read(MAKS_BOYUT + 1)
+    if len(veri) > MAKS_BOYUT:
+        raise HTTPException(413, "Kare 15 MB'tan büyük olamaz.")
+    cekim = (cekim_zamani or datetime.now(timezone.utc))
+    if cekim.tzinfo is None:
+        cekim = cekim.replace(tzinfo=TR)
+
+    ihbar_id = "k" + uuid.uuid4().hex[:11]
+    yol = ayarlar.YUKLEME_KLASORU / f"{ihbar_id}{uzanti}"
+    yol.write_bytes(veri)
+    try:
+        g = goruntu.analiz_goruntu(yol)
+    except Exception:
+        yol.unlink(missing_ok=True)
+        log.exception("Kamera karesi işlenemedi")
+        raise HTTPException(422, "Kare işlenemedi.")
+    ana = g["ana_tespit"]
+    if ana is None or ana["guven"] < ayarlar.KAMERA_GUVEN:
+        yol.unlink(missing_ok=True)
+        return {"durum": "tespit_yok"}
+
+    onceki_kume_id = None
+    try:
+        cozulen = moduller.yakin_cozulen(ana["sinif"], enlem, boylam)
+    except Exception:
+        log.exception("Yakında çözülen küme sorgusu başarısız")
+        cozulen = None
+    if cozulen:
+        if cekim < datetime.fromisoformat(cozulen["cozulme_zamani"]):
+            yol.unlink(missing_ok=True)  # düzeltmeden önce çekilmiş kare: eski görüntü
+            return {"durum": "duzeltmeden_once", "cozulen_kume_id": cozulen["kume_id"]}
+        onceki_kume_id = cozulen["kume_id"]  # düzeltmeden sonra kamera yine görüyor: yeniden bozulma
+    elif moduller.ayni_kaynak_yakinda_var(kaynak_id, ana["sinif"], enlem, boylam):
+        yol.unlink(missing_ok=True)  # aynı kamera bu arızayı bu hafta zaten bildirdi
+        return {"durum": "zaten_kayitli"}
+
+    zaman = datetime.now(timezone.utc).isoformat()
+    ihbar = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
+             "aciklama": f"Kamera incelemesi: {kaynak_id}", "foto_url": f"/panel/foto/{yol.name}",
+             "sinif": ana["sinif"], "ana_kategori": ana["ana_kategori"], "birim": ana["birim"],
+             "guven": ana["guven"], "bbox": ana["bbox"], "alan_orani": ana["alan_orani"],
+             "goruntu_boyutu": g["boyut"], "hasar_siddeti_puani": ana["hasar_siddeti_puani"],
+             "aninda_bildirim": ana["aninda_bildirim"], "tadilat_talimati": ana.get("tadilat_talimati"),
+             "derinlik": ana.get("derinlik"), "aciliyet_puani": 0, "risk_ifadeleri": [], "celiski": False,
+             "kaynak": KAYNAK_ADI[kaynak], "kaynak_id": kaynak_id, "cekim_zamani": cekim.isoformat(),
+             "onceki_kume_id": onceki_kume_id}
+    kume, neden = _kaydet(ihbar)
+    _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
+                            "aciklama": ihbar["aciklama"], "foto_url": ihbar["foto_url"], "goruntu": g,
+                            "aciliyet": {"aciliyet_puani": 0, "risk_ifadeleri": [], "celiski": False},
+                            "sahte_kontrol": None, "kume": kume, "inceleme_nedeni": neden,
+                            "kaynak": ihbar["kaynak"], "kaynak_id": kaynak_id, "cekim_zamani": ihbar["cekim_zamani"],
+                            "sinif": ihbar["sinif"]}
+    if kume is None:
+        _analizler[ihbar_id]["ihbar"] = ihbar
+        _kumelenmeyen_yaz(ihbar_id, neden)
+        return {"durum": "inceleme", "ihbar_id": ihbar_id}
+    return {"durum": "eklendi", "ihbar_id": ihbar_id, "kume_id": kume["kume_id"], "yeni_mi": kume.get("yeni_mi"),
+            "sinif": ana["sinif"], "guven": round(ana["guven"], 3), "yeniden_bozulma": onceki_kume_id is not None}
 
 
 # ---------------- belediye paneli ----------------
 @app.get("/panel/kumeler", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
 def kumeler(birim: str | None = Query(None, description="Örn. 'Fen İşleri Müdürlüğü'. Boşsa tüm birimler."),
-            durum: Literal["acik", "kapali"] | None = Query("acik")):
-    """Olay kümeleri, öncelik skoruna göre sıralı. Her kümede skor_bilesenleri ve foto_url bulunur."""
-    return moduller.kumeleri_listele(birim, durum)
+            durum: Literal["acik", "kapali"] | None = Query("acik"),
+            kaynak: Literal["kamera", "vatandas"] | None = Query(
+                None, description="kamera: kamera incelemesiyle bulunanlar; vatandas: vatandaş bildirimi olanlar")):
+    """Olay kümeleri, öncelik skoruna göre sıralı. Her kümede skor_bilesenleri, foto_url,
+    kamera_ihbar_sayisi ve kaynaklar bulunur."""
+    return moduller.kumeleri_listele(birim, durum, kaynak)
 
 
 @app.get("/panel/kume/{kume_id}", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
@@ -346,52 +509,104 @@ def harita():
 
 
 @app.get("/panel/inceleme", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
-def inceleme_bekleyenler():
-    """Kümeye düşmeyen ihbarlar (#11): fotoğrafta tespit yok ya da kayıt hatası. En yeni önce.
+def inceleme_bekleyenler(durum: Literal["bekliyor", "onaylandi", "reddedildi", "kapandi", "tum"] = "bekliyor"):
+    """Kümeye düşmeyen ihbarlar (#11), en yeni önce. Veritabanında kalıcıdır.
 
-    Bellekte tutulur; sunucu yeniden başlayınca boşalır.
+    inceleme_nedeni: tespit_yok | kayit_hatasi | cozulen_yer_belirsiz | yapay_zeka_suphesi (bekleyenler);
+    yapay_zeka (kesin, elendi) ve eski_goruntu "kapandi" durumundadır, ?durum=kapandi ya da tum ile görülür.
+    ise_donusturulebilir: true ise POST /panel/inceleme/{ihbar_id}/onayla ile iş açılabilir.
     """
-    ks = [k for k in _analizler.values() if k["kume"] is None and k.get("inceleme_nedeni")]
-    ks.sort(key=lambda k: k["zaman"], reverse=True)
-    return [{"ihbar_id": k["ihbar_id"], "zaman": k["zaman"], "enlem": k["enlem"], "boylam": k["boylam"],
-             "aciklama": k["aciklama"], "foto_url": k["foto_url"],
-             "inceleme_nedeni": k.get("inceleme_nedeni"),
-             "aciliyet": {a: k["aciliyet"].get(a) for a in
-                          ("aciliyet_puani", "seviye", "risk_ifadeleri", "celiski", "celiski_aciklama")},
-             "sahte_kontrol": k.get("sahte_kontrol")} for k in ks]
+    try:
+        satirlar = moduller.kumelenmeyen_listele(None if durum == "tum" else durum)
+    except Exception:
+        log.exception("Kümeye girmeyen ihbarlar okunamadı; bellekteki liste gösteriliyor")
+        satirlar = [{"ihbar_no": k["ihbar_id"], "olusturma_zamani": k["zaman"], "enlem": k["enlem"],
+                     "boylam": k["boylam"], "aciklama": k["aciklama"], "foto_yolu": k["foto_url"],
+                     "neden": k["inceleme_nedeni"], "inceleme_durumu": "bekliyor", "yz_kontrol": k.get("yapay_zeka"),
+                     "kaynak": k.get("kaynak", "vatandas")}
+                    for k in sorted(_analizler.values(), key=lambda k: k["zaman"], reverse=True)
+                    if k["kume"] is None and k.get("inceleme_nedeni") and k.get("sonuc") not in ("kapandi", "elendi")]
+    sonuc = []
+    for r in satirlar:
+        m = _analizler.get(r["ihbar_no"], {})
+        a = m.get("aciliyet") or {}
+        sonuc.append({"ihbar_id": r["ihbar_no"], "zaman": r["olusturma_zamani"], "enlem": r["enlem"],
+                      "boylam": r["boylam"], "aciklama": r["aciklama"], "foto_url": r["foto_yolu"],
+                      "kaynak": r.get("kaynak", "vatandas"), "inceleme_nedeni": r["neden"],
+                      "inceleme_durumu": r["inceleme_durumu"], "yapay_zeka": r.get("yz_kontrol"),
+                      "aciliyet": {x: a.get(x) for x in
+                                   ("aciliyet_puani", "seviye", "risk_ifadeleri", "celiski", "celiski_aciklama")},
+                      "sahte_kontrol": m.get("sahte_kontrol"),
+                      "ise_donusturulebilir": r["inceleme_durumu"] == "bekliyor" and bool(m.get("ihbar"))})
+    return sonuc
 
 
-class Duzeltme(BaseModel):
-    cozum_notu: str | None = Field(None, max_length=500, description="Örn. 'Sıcak asfalt yaması yapıldı'")
+@app.post("/panel/inceleme/{ihbar_id}/onayla", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def inceleme_onayla(ihbar_id: str):
+    """İncelenen ihbarı gerçek sayıp işe dönüştürür (ör. yapay zekâ şüphesi yersizdi)."""
+    k = _analizler.get(ihbar_id)
+    if not k or not k.get("ihbar") or k.get("kume"):
+        raise HTTPException(409, "Bu ihbar işe dönüştürülemiyor: fotoğrafta arıza tespit edilmemiş, zaten işe "
+                                 "dönüştürülmüş ya da sunucu yeniden başladığı için ayrıntısı yok. Reddedebilirsiniz.")
+    kume, neden = _kaydet(k["ihbar"])
+    if neden:
+        raise HTTPException(503, "İş açılamadı (veritabanı). Biraz sonra tekrar deneyin.")
+    k.update(kume=kume, inceleme_nedeni=None, sonuc="onaylandi")
+    try:
+        moduller.kumelenmeyen_karar(ihbar_id, "onaylandi")
+    except Exception:
+        log.exception("İnceleme kararı yazılamadı")
+    return {"ihbar_id": ihbar_id, "durum": "onaylandi", "kume_id": kume.get("kume_id"), "yeni_mi": kume.get("yeni_mi")}
 
 
-@app.post("/panel/kume/{kume_id}/duzeltildi", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
-def kume_duzeltildi(kume_id: int, d: Duzeltme | None = None):
-    """Belediye "düzeltildi" der: küme kapanır (açık listeden kalkar), telefon bırakan vatandaşlara SMS gider."""
-    sonuc = moduller.kumeyi_coz(kume_id, d.cozum_notu if d else None)
+@app.post("/panel/inceleme/{ihbar_id}/reddet", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def inceleme_reddet(ihbar_id: str):
+    """İncelenen ihbarı geçersiz sayar (ör. yapay zekâ ile üretilmiş, arıza yok). İş açılmaz."""
+    if not moduller.kumelenmeyen_karar(ihbar_id, "reddedildi"):
+        raise HTTPException(404, "İnceleme bekleyen böyle bir ihbar yok.")
+    _analizler.get(ihbar_id, {}).update(sonuc="reddedildi")
+    return {"ihbar_id": ihbar_id, "durum": "reddedildi"}
+
+
+@app.get("/panel/analiz", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def panel_analiz(gun: int = Query(7, ge=1, le=90, description="Kaç günlük dönem (varsayılan haftalık)")):
+    """Dönem özeti: gelen ihbar, açılan/çözülen/açık iş, birim bazında durum, kamera tespitleri,
+    yapay zekâ ile üretildiği için elenen ve şüpheli ihbarlar, günlük seri."""
+    return moduller.analiz(gun)
+
+
+class Cozum(BaseModel):
+    not_: str | None = Field(None, alias="not", max_length=500, description="Örn. 'Sıcak asfalt yapıldı, ekip 3'")
+
+
+@app.post("/panel/kume/{kume_id}/cozuldu", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def kume_cozuldu(kume_id: int, c: Cozum | None = None):
+    """#20: belediye "düzeltildi" der. Küme kapanır (açık listeden kalkar), telefon bırakan
+    vatandaşlara SMS kuyruğa alınır ve numaraları silinir."""
+    try:
+        sonuc = moduller.kumeyi_coz(kume_id, c.not_ if c else None)
+    except moduller.ZatenKapali:
+        raise HTTPException(409, "Bu iş zaten düzeltildi olarak işaretlenmiş.")
     if sonuc is None:
         raise HTTPException(404, "Küme bulunamadı.")
-    ad = SINIF_ADI.get(sonuc["sinif"], "arıza")
-    mesaj = (f"KentGözü: Bildirdiğiniz {ad} {sonuc['birim']} tarafından "
-             f"{_tarih_yaz(sonuc['cozulme_zamani'])} tarihinde düzeltildi. Teşekkür ederiz.")
-    gonderilen = []
-    for b in sonuc["bildirilecekler"]:
+    mesaj = f"Karabük Belediyesi: Bildirdiğiniz {SINIF_ADI.get(sonuc['sinif'], 'arıza')} giderildi. Teşekkür ederiz."
+    kuyrukta = []
+    for t in sonuc["telefonlar"]:
         try:
-            if bildirim.sms_gonder(b["telefon"], mesaj):
-                gonderilen.append(b["ihbar_id"])
+            if bildirim.sms_gonder(t["telefon"], mesaj):
+                kuyrukta.append(t["ihbar_id"])
         except Exception:
-            log.exception("SMS gönderilemedi (ihbar %s)", b["ihbar_id"])
+            log.exception("SMS kuyruğa alınamadı (ihbar %s)", t["ihbar_id"])
     try:
-        moduller.bildirim_gonderildi_isaretle(gonderilen)
+        moduller.sms_gonderildi(kuyrukta)
     except Exception:
-        log.exception("Bildirim durumu kaydedilemedi")
+        log.exception("SMS durumu kaydedilemedi")
     return {"kume_id": kume_id, "durum": "kapali", "cozulme_zamani": sonuc["cozulme_zamani"],
-            "zaten_kapaliydi": sonuc["zaten_kapaliydi"], "bildirim_gonderilen": len(gonderilen),
-            "sms_metni": mesaj if gonderilen else None}
+            "sms_kuyruga_alinan": len(kuyrukta)}
 
 
-@app.get("/panel/bildirimler", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
-def giden_bildirimler():
+@app.get("/panel/sms-kuyrugu", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
+def sms_kuyrugu():
     """Demo: vatandaşlara giden SMS'ler (numaralar maskeli). Gerçek SMS gönderilmez."""
     return bildirim.giden_kutusu()
 

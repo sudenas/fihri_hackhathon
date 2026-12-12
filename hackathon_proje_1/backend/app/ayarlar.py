@@ -22,6 +22,18 @@ DERINLIK_MODELI = os.getenv("DERINLIK_MODELI", "depth-anything/Depth-Anything-V2
 YUKLEME_KLASORU = _yol("YUKLEME_KLASORU", "backend/yuklemeler")
 # Belediye paneli anahtarı. Boşsa panel korumasız çalışır (yalnızca geliştirme için).
 PANEL_ANAHTARI = os.getenv("PANEL_ANAHTARI", "").strip()
+# Kamyon / saha kameralarının haftalık tarama betiği bu anahtarla gönderir. Boşsa kamera ucu kapalıdır.
+KAMERA_ANAHTARI = os.getenv("KAMERA_ANAHTARI", "").strip()
+# Kamera karelerinde kimse bakmadığı için yalnızca bu güvenin üstündeki tespitler iş açar.
+KAMERA_GUVEN = float(os.getenv("KAMERA_GUVEN", "0.50"))
+# Yapay zekâ ile üretilmiş fotoğraf kontrolü. C2PA ve meta veri kontrolü her zaman açık;
+# model boş bırakılırsa yalnızca bu ikisi çalışır. Eşiği aşan ihbar elenmez, incelemeye düşer.
+# Model karşılaştırması (200 gerçek yol fotoğrafı + 60 yapay zekâ görseli): haywoodsloan eşik 0.90'da
+# gerçek fotoğrafların %1'ini, Ateeqq 0.95'te %7'sini yapay saydı. Model ~780 MB bellek ister.
+YZ_MODEL = os.getenv("YZ_MODEL", "haywoodsloan/ai-image-detector-deploy").strip()
+YZ_ESIK = float(os.getenv("YZ_ESIK", "0.90"))
+# Görünmez filigran kontrolü (Stable Diffusion + Adobe TrustMark)
+YZ_FILIGRAN = os.getenv("YZ_FILIGRAN", "1") == "1"
 CORS_ADRESLERI = [a.strip() for a in os.getenv("CORS_ADRESLERI", "http://localhost:5173").split(",")]
 
 YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)
