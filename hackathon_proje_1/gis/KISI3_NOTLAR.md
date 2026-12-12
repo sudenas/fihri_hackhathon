@@ -9,7 +9,7 @@ Kişi 3 ihbarı PostGIS'e kaydeder, 15 m içindeki aynı türden ihbarları tek 
 Sınıflar: cukur_yuzeysel, cukur_orta, cukur_derin_cokme, su_arizasi, elektrik_arizasi, kaldirim_tabela_hasari
 
 ## GitHub
-- Depo: https://github.com/sudenas/fihri_hackhathon, bu klasör depoda `hackathon_proje_1/gis/`, dal `kisi3-gis` (main'e henüz birleşmedi).
+- Depo: https://github.com/sudenas/fihri_hackhathon, bu klasör depoda `hackathon_proje_1/gis/`, dal `sudenas_kisi3` (main'e henüz birleşmedi).
 - Kişi 1'in backend'i (`hackathon_proje_1/backend/app/moduller.py`) `from gis.kumeleme import kaydet_ve_kumele, kumeleri_listele, kume_getir` yapar; içe aktarma başarısızsa uyarısız SAHTE modüle döner. `GET /saglik` -> `gis_kaynak` ile kontrol.
 - Bilgisayardaki `Documents/fihri_hackhathon/gis` klasörü bir git çalışma kopyası değil; değişiklikleri depoya ayrıca taşımak gerekir.
 
