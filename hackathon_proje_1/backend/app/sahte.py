@@ -107,7 +107,8 @@ def kaydet_ve_kumele(ihbar):
 def _ozet(k):
     d = {a: v for a, v in k.items() if a != "ihbarlar"}
     d["telefon_sayisi"] = sum(1 for i in k["ihbarlar"]
-                              if i.get("telefon") and i.get("bildirim_izni") and not i.get("bildirim_gonderildi"))
+                              if (i.get("telefon") or i.get("eposta")) and i.get("bildirim_izni")
+                              and not i.get("bildirim_gonderildi"))
     d["kamera_ihbar_sayisi"] = sum(1 for i in k["ihbarlar"] if i.get("kaynak", "vatandas") != "vatandas")
     d["kaynaklar"] = sorted({i.get("kaynak", "vatandas") for i in k["ihbarlar"]})
     onceki = _kumeler.get(k.get("onceki_kume_id"))
@@ -133,8 +134,9 @@ def kume_getir(kume_id):
         if k is None:
             return None
         # telefon panele hiç gitmez (KVKK): yalnızca telefon_var
-        return {**_ozet(k), "ihbarlar": [{**{a: v for a, v in i.items() if a != "telefon"},
-                                          "telefon_var": bool(i.get("telefon") and i.get("bildirim_izni"))}
+        return {**_ozet(k), "ihbarlar": [{**{a: v for a, v in i.items() if a not in ("telefon", "eposta")},
+                                          "telefon_var": bool((i.get("telefon") or i.get("eposta"))
+                                                              and i.get("bildirim_izni"))}
                                          for i in k["ihbarlar"]]}
 
 
@@ -150,8 +152,9 @@ def kumeyi_coz(kume_id, notu=None):
         if k["durum"] == "kapali":
             raise ZatenKapali(kume_id)
         k.update(durum="kapali", cozulme_zamani=datetime.now(timezone.utc).isoformat(), cozum_notu=notu or None)
-        tel = [{"ihbar_id": i.get("ihbar_id"), "telefon": i["telefon"]} for i in k["ihbarlar"]
-               if i.get("bildirim_izni") and i.get("telefon") and not i.get("bildirim_gonderildi")]
+        tel = [{"ihbar_id": i.get("ihbar_id"), "telefon": i.get("telefon"), "eposta": i.get("eposta")}
+               for i in k["ihbarlar"]
+               if i.get("bildirim_izni") and (i.get("telefon") or i.get("eposta")) and not i.get("bildirim_gonderildi")]
         return {"kume_id": kume_id, "cozulme_zamani": k["cozulme_zamani"], "sinif": k["sinif"],
                 "birim": k["birim"], "telefonlar": tel}
 
@@ -162,7 +165,7 @@ def sms_gonderildi(ihbar_idleri):
         for k in _kumeler.values():
             for i in k["ihbarlar"]:
                 if i.get("ihbar_id") in ihbar_idleri:
-                    i.update(telefon=None, bildirim_gonderildi=simdi)
+                    i.update(telefon=None, eposta=None, bildirim_gonderildi=simdi)
 
 
 def eski_telefonlari_sil(gun=30):

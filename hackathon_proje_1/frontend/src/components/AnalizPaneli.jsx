@@ -6,7 +6,8 @@ import MiniGrafik from './MiniGrafik';
 
 // GET /panel/analiz?gun= (gis/analiz.py) + iklim bölümü (Kişi 3, Görev D; yoksa gösterilmez).
 const sayiYaz = (v, ek = '') => (v == null ? '—' : `${String(v).replace('.', ',')}${ek}`);
-const gunAd = (t) => new Date(`${t}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+// t: "2026-12-13" ya da backend'in saatli ISO değeri ("2026-12-13T00:56:00+03:00"); gün kısmı alınır
+const gunAd = (t) => new Date(`${String(t).slice(0, 10)}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 
 function Kutu({ deger, etiket, alt }) {
   return (

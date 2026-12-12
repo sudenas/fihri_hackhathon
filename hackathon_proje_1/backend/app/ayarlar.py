@@ -34,6 +34,6 @@ YZ_MODEL = os.getenv("YZ_MODEL", "haywoodsloan/ai-image-detector-deploy").strip(
 YZ_ESIK = float(os.getenv("YZ_ESIK", "0.90"))
 # Görünmez filigran kontrolü (Stable Diffusion + Adobe TrustMark)
 YZ_FILIGRAN = os.getenv("YZ_FILIGRAN", "1") == "1"
-CORS_ADRESLERI = [a.strip() for a in os.getenv("CORS_ADRESLERI", "http://localhost:5173").split(",")]
+CORS_ADRESLERI = [a.strip() for a in os.getenv("CORS_ADRESLERI", "http://localhost:5173,http://localhost,https://localhost,capacitor://localhost").split(",")]
 
 YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)

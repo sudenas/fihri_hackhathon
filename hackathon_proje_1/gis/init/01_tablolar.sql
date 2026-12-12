@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS ihbarlar (
     derinlik            JSONB,                  -- Kişi 1: {"goreli","z_skoru","seviye","tahmini_derinlik_cm","alan_m2","malzeme_kg"}
     sahte_kontrol       JSONB,                  -- Kişi 2: {"konum_dogrulama","exif_mesafe_m","foto_tarihi","eski_foto","tekrar_foto","foto_hash"} + "yapay_zeka" (Kişi 1)
     telefon             TEXT,                   -- +905XXXXXXXXX; yalnızca bildirim_izni ile, SMS sonrası NULL; panelde gösterilmez
+    eposta              TEXT,                   -- yalnızca bildirim_izni ile, bildirim sonrası NULL; panelde gösterilmez
     bildirim_izni       BOOLEAN NOT NULL DEFAULT FALSE,
     kaynak              TEXT NOT NULL DEFAULT 'vatandas', -- vatandas | kamera_kamyon | kamera_saha
     kaynak_id           TEXT,                   -- ör. "Kamyon 12"

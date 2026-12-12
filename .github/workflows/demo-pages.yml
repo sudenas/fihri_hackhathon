@@ -1,0 +1,43 @@
+# Karekodla açılan vatandaş demosu: frontend'i örnek veriyle (VITE_USE_MOCK=true) derler, GitHub Pages'e koyar.
+# Bir kez: repo Settings -> Pages -> Source: "GitHub Actions". Adres: https://<sahip>.github.io/fihri_hackhathon/
+name: Vatandaş demosu (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ["hackathon_proje_1/frontend/**", ".github/workflows/demo-pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: hackathon_proje_1/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hackathon_proje_1/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build:demo
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: hackathon_proje_1/frontend/dist-demo
+      - id: deploy
+        uses: actions/deploy-pages@v4

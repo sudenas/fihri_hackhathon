@@ -135,6 +135,7 @@ def _kumelenmeyen_yaz(ihbar_id, neden, kapat=False):
 YZ_RED_MESAJI = ("Gönderdiğiniz görsel yapay zekâ ile üretilmiş görünüyor, bu yüzden ihbar olarak kaydedilmedi. "
                  "Arızayı gördüyseniz yerinde çektiğiniz bir fotoğrafla tekrar gönderebilirsiniz.")
 SMS_METNI = "Karabük Belediyesi: Bildirdiğiniz {sinif} giderildi. Teşekkür ederiz."
+EPOSTA_KONUSU = "Bildirdiğiniz arıza giderildi"
 ESKI_GORUNTU_MESAJI = "Teşekkür ederiz. Bu arıza fotoğrafınızdan sonra giderilmiş görünüyor; yeni bir iş açılmadı."
 TEKRAR_KONTROL_SAYISI = 500  # sahte ihbar kontrolünde karşılaştırılan son fotoğraf sayısı
 
@@ -198,7 +199,10 @@ def ihbar_olustur(foto: UploadFile = File(...),
                   boylam: float = Form(..., ge=-180, le=180),
                   telefon: str = Form("", max_length=20,
                                       description="İsteğe bağlı. Arıza düzeltilince SMS için (05XX XXX XX XX)."),
-                  bildirim_izni: bool = Form(False, description="Telefonun yalnızca bu bildirim için kullanılmasına izin"),
+                  eposta: str = Form("", max_length=254,
+                                     description="İsteğe bağlı. Arıza düzeltilince e-posta için."),
+                  bildirim_izni: bool = Form(False, description="KVKK: iletişim bilgisinin yalnızca bu bildirim "
+                                                                 "için kullanılmasına açık rıza"),
                   sorun_turu: Literal["otomatik", "tikali_mazgal"] = Form(
                       "otomatik", description="otomatik: arıza fotoğraftan (YOLO) bulunur. tikali_mazgal: vatandaş "
                                               "seçer, fotoğraf yalnızca kanıttır (Su ve Kanalizasyon İdaresi).")):
@@ -213,8 +217,13 @@ def ihbar_olustur(foto: UploadFile = File(...),
         tel = bildirim.telefon_duzelt(telefon)
         if tel is None:
             raise HTTPException(422, "Telefon numarası geçersiz. Örnek: 0532 123 45 67")
+    ep = None
+    if eposta.strip():
+        ep = bildirim.eposta_duzelt(eposta)
+        if ep is None:
+            raise HTTPException(422, "E-posta adresi geçersiz. Örnek: ad.soyad@ornek.com")
     if not bildirim_izni:
-        tel = None  # izin yoksa numara hiç saklanmaz
+        tel = ep = None  # açık rıza yoksa iletişim bilgisi hiç saklanmaz (KVKK)
     uzanti = IZINLI_TURLER.get(foto.content_type or "")
     if uzanti is None:
         raise HTTPException(415, "Fotoğraf JPEG, PNG ya da WEBP olmalı.")
@@ -290,14 +299,14 @@ def ihbar_olustur(foto: UploadFile = File(...),
                  "celiski": a["celiski"],
                  "celiski_aciklama": a.get("celiski_aciklama", ""),
                  "sahte_kontrol": sahte_kontrol,
-                 "telefon": tel, "bildirim_izni": tel is not None}
+                 "telefon": tel, "eposta": ep, "bildirim_izni": bool(tel or ep)}
 
     _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": zaman, "enlem": enlem, "boylam": boylam,
                             "aciklama": aciklama, "foto_url": foto_url, "goruntu": g,
                             "aciliyet": a, "sahte_kontrol": sahte_kontrol, "kume": None,
                             "inceleme_nedeni": inceleme_nedeni, "sonuc": None, "yapay_zeka": yz,
                             "sinif": ana["sinif"] if ana else None,
-                            "telefon_var": tel is not None}  # numara panele hiç gitmez (KVKK)
+                            "telefon_var": bool(tel or ep)}  # numara / e-posta panele hiç gitmez (KVKK)
 
     if ana is not None and yz and yz["karar"] == "supheli":
         _analizler[ihbar_id]["ihbar"] = ihbar  # belediye onaylarsa bu ihbarla iş açılır
@@ -611,6 +620,68 @@ def panel_analiz(gun: int = Query(7, ge=1, le=90, description="Kaç günlük dö
     return a
 
 
+def _zaman(v):
+    if v is None:
+        return None
+    d = v if isinstance(v, datetime) else datetime.fromisoformat(str(v))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _haftalik_cozum(kapali, hafta=8):
+    """Son `hafta` haftada her hafta düzeltilen iş sayısı ve ortalama çözüm süresi (saat)."""
+    bugun = datetime.now(TR).date()
+    pazartesi = bugun - timedelta(days=bugun.weekday())
+    kovalar = {pazartesi - timedelta(weeks=i): [] for i in range(hafta)}
+    for x in kapali:
+        c, o = _zaman(x.get("cozulme_zamani")), _zaman(x.get("olusturma_zamani"))
+        if c is None or o is None:
+            continue
+        g = c.astimezone(TR).date()
+        bas = g - timedelta(days=g.weekday())
+        if bas in kovalar:
+            kovalar[bas].append(max(0.0, (c - o).total_seconds() / 3600))
+    return [{"hafta_basi": b.isoformat(), "adet": len(v),
+             "ortalama_saat": round(sum(v) / len(v), 1) if v else None}
+            for b, v in sorted(kovalar.items())]
+
+
+_karne_onbellek = {}
+KARNE_SURE = timedelta(seconds=60)
+
+
+@app.get("/kamu/karne", tags=["vatandaş"])
+def kamu_karne(gun: int = Query(30, ge=1, le=90, description="Kaç günlük dönem")):
+    """Herkese açık belediye karnesi (vatandaş uygulamasının ilk ekranı, karekodla açılır).
+    Yalnızca toplu sayılar: kişisel veri, fotoğraf, açıklama, öncelik puanı ya da iç uyarı içermez."""
+    k = _karne_onbellek.get(gun)
+    if k and datetime.now(timezone.utc) - k[0] < KARNE_SURE:
+        return k[1]
+    try:
+        a = moduller.analiz(gun)
+        kapali = moduller.kumeleri_listele(None, "kapali")
+    except Exception:
+        log.exception("Karne hesaplanamadı")
+        raise HTTPException(503, "Belediye karnesi şu an alınamıyor.")
+    o = a["ozet"]
+    son = [{"tur": SINIF_ADI.get(x.get("sinif"), "arıza"), "birim": x.get("birim"),
+            "tarih": _tarih_yaz(str(x["cozulme_zamani"])) if x.get("cozulme_zamani") else None}
+           for x in kapali[:5]]
+    karne = {
+        "donem_gun": gun,
+        "gelen_ihbar": o["gelen_ihbar"], "cozulen_is": o["cozulen_is"], "acik_is": o["acik_is"],
+        "ortalama_cozum_saat": o["ortalama_cozum_saat"],
+        "kamera_tespiti": o["kamera_tespiti"], "yapay_zeka_elenen": o["yapay_zeka_elenen"],
+        "birimler": [{"birim": b["birim"], "cozulen_is": b["cozulen_is"], "acik_is": b["acik_is"],
+                      "ortalama_cozum_saat": b["ortalama_cozum_saat"]} for b in a["birimler"]],
+        "gunluk": [{"tarih": g["tarih"], "gelen": g["gelen"], "cozulen": g["cozulen"]} for g in a["gunluk"]],
+        "son_duzeltilenler": son,
+        "haftalik_cozum": _haftalik_cozum(kapali),
+        "guncelleme": datetime.now(TR).isoformat(timespec="minutes"),
+    }
+    _karne_onbellek[gun] = (datetime.now(timezone.utc), karne)
+    return karne
+
+
 @app.get("/panel/iklim", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
 def panel_iklim(senaryo: Literal["saganak"] | None = Query(
         None, description="Demo: saganak = yarına 45 mm yağış yazılır (panelde 'Senaryo, gerçek tahmin değil')")):
@@ -661,25 +732,30 @@ def _kumeyi_kapat(kume_id: int, notu: str | None):
     if sonuc is None:
         raise HTTPException(404, "Küme bulunamadı.")
     mesaj = SMS_METNI.format(sinif=SINIF_ADI.get(sonuc["sinif"], "arıza"))
-    kuyrukta = []
+    kuyrukta, sms_n, eposta_n = [], 0, 0
     for t in sonuc["telefonlar"]:
         try:
-            if bildirim.sms_gonder(t["telefon"], mesaj):
+            gitti = False
+            if t.get("telefon") and bildirim.sms_gonder(t["telefon"], mesaj):
+                gitti, sms_n = True, sms_n + 1
+            if t.get("eposta") and bildirim.eposta_gonder(t["eposta"], EPOSTA_KONUSU, mesaj):
+                gitti, eposta_n = True, eposta_n + 1
+            if gitti:
                 kuyrukta.append(t["ihbar_id"])
         except Exception:
-            log.exception("SMS kuyruğa alınamadı (ihbar %s)", t["ihbar_id"])
+            log.exception("Bildirim kuyruğa alınamadı (ihbar %s)", t["ihbar_id"])
     try:
         moduller.sms_gonderildi(kuyrukta)
     except Exception:
         log.exception("SMS durumu kaydedilemedi")
     return {"kume_id": kume_id, "durum": "kapali", "cozulme_zamani": sonuc["cozulme_zamani"],
-            "zaten_kapaliydi": False, "bildirim_gonderilen": len(kuyrukta), "sms_kuyruga_alinan": len(kuyrukta),
-            "sms_metni": mesaj}
+            "zaten_kapaliydi": False, "bildirim_gonderilen": len(kuyrukta), "sms_kuyruga_alinan": sms_n,
+            "eposta_kuyruga_alinan": eposta_n, "sms_metni": mesaj}
 
 
 @app.get("/panel/sms-kuyrugu", tags=["panel"], dependencies=[Depends(panel_yetkisi)])
 def sms_kuyrugu():
-    """Demo: vatandaşlara giden SMS'ler (numaralar maskeli). Gerçek SMS gönderilmez."""
+    """Demo: vatandaşlara giden SMS ve e-postalar (alıcılar maskeli). Gerçekte gönderilmez."""
     return bildirim.giden_kutusu()
 
 

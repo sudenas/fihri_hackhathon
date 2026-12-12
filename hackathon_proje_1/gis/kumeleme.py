@@ -228,8 +228,8 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
         INSERT INTO ihbarlar (kume_id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani,
                               tadilat_talimati, hasar_siddeti_puani, aciliyet_puani,
                               risk_ifadeleri, celiski, celiski_aciklama, derinlik, sahte_kontrol,
-                              telefon, bildirim_izni, kaynak, kaynak_id, cekim_zamani, konum)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                              telefon, eposta, bildirim_izni, kaynak, kaynak_id, cekim_zamani, konum)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography)
         RETURNING id
         """,
@@ -250,7 +250,8 @@ def _ihbari_kaydet(cur, kume_id, ihbar):
             json.dumps(ihbar["derinlik"]) if ihbar.get("derinlik") else None,
             json.dumps(ihbar["sahte_kontrol"]) if ihbar.get("sahte_kontrol") else None,
             ihbar.get("telefon") if ihbar.get("bildirim_izni") else None,
-            bool(ihbar.get("bildirim_izni") and ihbar.get("telefon")),
+            ihbar.get("eposta") if ihbar.get("bildirim_izni") else None,
+            bool(ihbar.get("bildirim_izni") and (ihbar.get("telefon") or ihbar.get("eposta"))),
             ihbar.get("kaynak") or "vatandas",
             ihbar.get("kaynak_id"),
             ihbar.get("cekim_zamani"),

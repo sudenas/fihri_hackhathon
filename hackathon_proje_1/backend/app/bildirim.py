@@ -1,7 +1,7 @@
-"""Vatandaşa geri bildirim (SMS). Demo sürümü: gerçek SMS göndermez, giden kutusuna yazar.
+"""Vatandaşa geri bildirim (SMS ya da e-posta). Demo sürümü: gerçekten göndermez, giden kutusuna yazar.
 
-Gerçek bir SMS sağlayıcısı bağlanacaksa yalnızca sms_gonder() değişir.
-Telefon numarası hiçbir zaman log'a ya da panele açık yazılmaz; yalnızca maskeli hali görünür.
+Gerçek bir SMS sağlayıcısı / e-posta sunucusu bağlanacaksa yalnızca sms_gonder() / eposta_gonder() değişir.
+Telefon numarası ve e-posta hiçbir zaman log'a ya da panele açık yazılmaz; yalnızca maskeli hali görünür.
 """
 import logging
 import re
@@ -37,6 +37,33 @@ def sms_gonder(telefon, mesaj):
     with _kilit:
         _giden.append(kayit)
     log.info("SMS (demo) -> %s: %s", kayit["alici"], mesaj)
+    return True
+
+
+_EPOSTA = re.compile(r"[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}")
+
+
+def eposta_duzelt(ham):
+    """E-postayı küçük harfe çevirip biçimini denetler; geçersizse None."""
+    e = (ham or "").strip().lower()
+    return e if len(e) <= 254 and _EPOSTA.fullmatch(e) else None
+
+
+def eposta_maskele(eposta):
+    """ayse.yilmaz@ornek.com -> a***@ornek.com"""
+    if not eposta or "@" not in eposta:
+        return "***"
+    ad, alan = eposta.split("@", 1)
+    return f"{ad[:1]}***@{alan}"
+
+
+def eposta_gonder(eposta, konu, mesaj):
+    """DEMO: e-postayı giden kutusuna ekler. Gerçek e-posta gönderilmez."""
+    kayit = {"zaman": datetime.now(timezone.utc).isoformat(), "alici": eposta_maskele(eposta),
+             "konu": konu, "mesaj": mesaj, "kanal": "e-posta (demo, gönderilmedi)"}
+    with _kilit:
+        _giden.append(kayit)
+    log.info("E-posta (demo) -> %s: %s", kayit["alici"], konu)
     return True
 
 

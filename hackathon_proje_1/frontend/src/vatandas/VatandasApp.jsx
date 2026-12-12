@@ -6,7 +6,8 @@ import L from 'leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { postIhbar, ihbarYanitla, telefonDuzelt, HARITA_MERKEZI } from '../api';
+import { postIhbar, ihbarYanitla, telefonDuzelt, epostaDuzelt, HARITA_MERKEZI } from '../api';
+import Karne from './Karne';
 import { KURUM } from '../kurum';
 import KurumLogosu from '../components/KurumLogosu';
 import './vatandas.css';
@@ -76,7 +77,7 @@ function DuzeltilmisSorusu({ sonuc, onCevap }) {
 
 // Backend yanıtı (backend/app/main.py > ihbar_olustur, ihbar onayı):
 //   {ihbar_no, durum: "iletildi" | "inceleme" | "eski_goruntu", kategori?, birim?, mesaj}
-function Sonuc({ sonuc, onYeni, telefonVar }) {
+function Sonuc({ sonuc, onYeni, kanal }) {
   const iletildi = sonuc.durum === 'iletildi';
   const kapandi = sonuc.durum === 'eski_goruntu';
   const reddedildi = sonuc.durum === 'reddedildi'; // ör. yapay zekâ ile üretilmiş görsel
@@ -95,9 +96,46 @@ function Sonuc({ sonuc, onYeni, telefonVar }) {
         </div>
       )}
       {sonuc.mesaj && <p className="v-not">{sonuc.mesaj}</p>}
-      {telefonVar && !kapandi && !reddedildi && <p className="v-soluk">📱 Arıza giderildiğinde bıraktığınız numaraya SMS gönderilecek.</p>}
+      {kanal && !kapandi && !reddedildi && (
+        <p className="v-soluk">Arıza giderildiğinde {kanal === 'sms' ? 'bıraktığınız numaraya SMS' : 'e-posta adresinize bilgi'} gönderilecek.</p>
+      )}
 
       <button className="v-buton" onClick={onYeni}>Yeni ihbar gönder</button>
+    </div>
+  );
+}
+
+// "Bugün bir daha gösterme": aynı cihazda o günün tarihi saklanır, ertesi gün pencere yine açılır.
+const GIZLE_KAYDI = 'kentgozu_basarilar_gizli';
+const bugunKey = () => new Date().toLocaleDateString('sv-SE'); // YYYY-AA-GG, yerel saat
+function bugunGizli() {
+  try { return localStorage.getItem(GIZLE_KAYDI) === bugunKey(); } catch { return false; }
+}
+function bugunGizle(gizle) {
+  try { if (gizle) localStorage.setItem(GIZLE_KAYDI, bugunKey()); else localStorage.removeItem(GIZLE_KAYDI); } catch { /* özel pencere */ }
+}
+
+function BasariPenceresi({ onKapat }) {
+  const [gizle, setGizle] = useState(false);
+  const kapat = () => { bugunGizle(gizle); onKapat(); };
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && kapat();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  });
+  return (
+    <div className="p-arka" onClick={(e) => e.target === e.currentTarget && kapat()}>
+      <div className="p-pencere" role="dialog" aria-modal="true" aria-labelledby="p-baslik">
+        <div className="p-ust">
+          <div><span>{KURUM.ad}</span><b id="p-baslik">Belediyemiz ne yaptı?</b></div>
+          <button className="p-kapat" onClick={kapat} aria-label="Kapat">✕</button>
+        </div>
+        <div className="p-icerik"><Karne onBildir={kapat} /></div>
+        <label className="p-alt">
+          <input type="checkbox" checked={gizle} onChange={(e) => setGizle(e.target.checked)} />
+          Bugün bir daha gösterme
+        </label>
+      </div>
     </div>
   );
 }
@@ -110,7 +148,9 @@ export default function VatandasApp() {
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState('');
   const [sonuc, setSonuc] = useState(null);
-  const [telefon, setTelefon] = useState('');
+  const [basariAcik, setBasariAcik] = useState(() => !bugunGizli()); // açılışta belediye başarıları penceresi
+  const [kanal, setKanal] = useState('');     // '' | 'sms' | 'eposta'
+  const [iletisim, setIletisim] = useState('');
   const [izin, setIzin] = useState(false);
   const [mazgal, setMazgal] = useState(false); // tıkalı mazgal: sınıf vatandaşın seçimi, fotoğraf kanıt
 
@@ -136,16 +176,23 @@ export default function VatandasApp() {
     if (!foto) return setHata('Lütfen bir fotoğraf ekleyin.');
     if (!aciklama.trim()) return setHata('Lütfen kısa bir açıklama yazın.');
     if (!konum) return setHata('Lütfen konumu seçin.');
-    let tel = null;
-    if (telefon.trim()) {
-      tel = telefonDuzelt(telefon);
-      if (!tel) return setHata('Telefon numarası geçersiz. Örnek: 0532 123 45 67');
-      if (!izin) return setHata('SMS ile bilgilendirme için onay kutusunu işaretleyin ya da numarayı boş bırakın.');
+    let tel = null, ep = null;
+    if (kanal) {
+      if (!iletisim.trim()) return setHata(kanal === 'sms' ? 'Telefon numaranızı yazın ya da "Bildirim istemiyorum"u seçin.'
+        : 'E-posta adresinizi yazın ya da "Bildirim istemiyorum"u seçin.');
+      if (kanal === 'sms') {
+        tel = telefonDuzelt(iletisim);
+        if (!tel) return setHata('Telefon numarası geçersiz. Örnek: 0532 123 45 67');
+      } else {
+        ep = epostaDuzelt(iletisim);
+        if (!ep) return setHata('E-posta adresi geçersiz. Örnek: ad.soyad@ornek.com');
+      }
+      if (!izin) return setHata('Bilgilendirme için KVKK onay kutusunu işaretleyin.');
     }
     setHata('');
     setGonderiliyor(true);
     try {
-      setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1], telefon: tel,
+      setSonuc(await postIhbar({ foto, aciklama: aciklama.trim(), enlem: konum[0], boylam: konum[1], telefon: tel, eposta: ep,
         sorunTuru: mazgal ? 'tikali_mazgal' : 'otomatik' }));
     } catch (err) {
       setHata(`Gönderilemedi, lütfen tekrar deneyin. (${err.message})`);
@@ -156,7 +203,7 @@ export default function VatandasApp() {
 
   function yeniIhbar() {
     setSonuc(null); setFoto(null); setOnizleme(null); setAciklama(''); setKonum(null);
-    setTelefon(''); setIzin(false); setMazgal(false);
+    setKanal(''); setIletisim(''); setIzin(false); setMazgal(false);
   }
 
   async function duzeltilmisCevap(cevap) {
@@ -172,12 +219,17 @@ export default function VatandasApp() {
           <b>Arıza Bildir</b>
           <span>Yol, su, elektrik ve kaldırım arızalarını iletin</span>
         </div>
+        <button className="v-basari-dugme" onClick={() => setBasariAcik(true)} aria-label="Belediyemiz ne yaptı?">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M4 11V8M7 11V5M10 11V7M13 11V3.5" /></svg>
+          Başarılar
+        </button>
       </header>
+      {basariAcik && <BasariPenceresi onKapat={() => setBasariAcik(false)} />}
 
       {sonuc?.durum === 'soru' ? (
         <DuzeltilmisSorusu sonuc={sonuc} onCevap={duzeltilmisCevap} />
       ) : sonuc ? (
-        <Sonuc sonuc={sonuc} onYeni={yeniIhbar} telefonVar={Boolean(telefon.trim())} />
+        <Sonuc sonuc={sonuc} onYeni={yeniIhbar} kanal={iletisim.trim() ? kanal : ''} />
       ) : (
         <form onSubmit={gonder} className="v-form">
           <label className="v-adim">1 · Fotoğraf</label>
@@ -210,20 +262,31 @@ export default function VatandasApp() {
             {konum ? `Seçilen konum: ${konum[0].toFixed(5)}, ${konum[1].toFixed(5)}` : 'veya haritaya dokunarak seçin'}
           </div>
 
-          <label className="v-adim" htmlFor="telefon">4 · Bilgilendirme <span className="v-istege">(isteğe bağlı)</span></label>
-          <input
-            id="telefon" type="tel" inputMode="tel" autoComplete="tel" className="v-girdi"
-            placeholder="Cep telefonu, ör. 0532 123 45 67" value={telefon}
-            onChange={(e) => setTelefon(e.target.value)}
-          />
-          {telefon.trim() && (
-            <label className="v-onay">
-              <input type="checkbox" checked={izin} onChange={(e) => setIzin(e.target.checked)} />
-              <span>
-                Arıza giderildiğinde bu numaraya SMS gönderilmesini kabul ediyorum. Numaram yalnızca bu bilgilendirme
-                için kullanılır, belediye çalışanlarına gösterilmez ve SMS gönderildikten sonra silinir.
-              </span>
-            </label>
+          <label className="v-adim">4 · Arıza giderilince haber verelim mi? <span className="v-istege">(isteğe bağlı)</span></label>
+          <div className="v-kanallar" role="radiogroup">
+            {[['', 'Bildirim istemiyorum'], ['sms', 'SMS'], ['eposta', 'E-posta']].map(([d, ad]) => (
+              <button type="button" key={d} role="radio" aria-checked={kanal === d}
+                className={kanal === d ? 'secili' : ''}
+                onClick={() => { setKanal(d); setIletisim(''); setIzin(false); }}>{ad}</button>
+            ))}
+          </div>
+          {kanal && (
+            <>
+              <input
+                id="iletisim" className="v-girdi" value={iletisim} onChange={(e) => setIletisim(e.target.value)}
+                {...(kanal === 'sms'
+                  ? { type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: 'Cep telefonu, ör. 0532 123 45 67' }
+                  : { type: 'email', inputMode: 'email', autoComplete: 'email', placeholder: 'E-posta, ör. ad.soyad@ornek.com' })}
+              />
+              <label className="v-onay">
+                <input type="checkbox" checked={izin} onChange={(e) => setIzin(e.target.checked)} />
+                <span>
+                  <b>KVKK aydınlatma ve açık rıza:</b> Arıza giderildiğinde {kanal === 'sms' ? 'bu numaraya SMS' : 'bu adrese e-posta'} gönderilmesini
+                  kabul ediyorum. Bilgim yalnızca bu bildirim için kullanılır, belediye çalışanlarına gösterilmez,
+                  bildirim gönderilince ya da en geç 30 gün sonra silinir.
+                </span>
+              </label>
+            </>
           )}
 
           {hata && <div className="v-hata">{hata}</div>}
