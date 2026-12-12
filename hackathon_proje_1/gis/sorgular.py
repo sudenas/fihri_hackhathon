@@ -69,7 +69,7 @@ def kume_detay(kume_id):
             """
             SELECT id, foto_yolu, aciklama, sinif, guven, bbox, alan_orani, tadilat_talimati,
                    hasar_siddeti_puani, aciliyet_puani, risk_ifadeleri, celiski,
-                   celiski_aciklama, derinlik,
+                   celiski_aciklama, derinlik, sahte_kontrol,
                    ST_Y(konum::geometry) AS enlem, ST_X(konum::geometry) AS boylam, olusturma_zamani
             FROM ihbarlar WHERE kume_id = %s ORDER BY olusturma_zamani, id
             """,

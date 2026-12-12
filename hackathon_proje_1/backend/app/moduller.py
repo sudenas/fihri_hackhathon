@@ -39,7 +39,63 @@ except ImportError as e:
     baglan = None
     GIS_KAYNAK = "sahte"
 
+try:  # Kişi 2 (isteğe bağlı): EXIF konum/tarih + tekrar fotoğraf kontrolü (#12)
+    from nlp.sahte_ihbar import kontrol as sahte_ihbar_kontrol  # type: ignore
+except ImportError:
+    sahte_ihbar_kontrol = None
+
 log.info("Aciliyet: %s | GIS: %s", ACILIYET_KAYNAK, GIS_KAYNAK)
+
+
+# ---------------- veritabanı sağlığı ve geçişler (#10) ----------------
+def veritabani_var():
+    """Gerçek GIS'te PostGIS'e SELECT 1 dener. Sahte modda None."""
+    if baglan is None:
+        return None
+    try:
+        conn = baglan()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+        finally:
+            conn.close()
+        return True
+    except Exception as e:
+        log.warning("Veritabanına ulaşılamıyor: %s", str(e).strip().splitlines()[0])
+        return False
+
+
+def gecisleri_uygula():
+    """gis/init/02_*.sql, 03_*.sql ... dosyalarını (ALTER ... IF NOT EXISTS) var olan veritabanına uygular.
+
+    Postgres init klasörünü yalnızca boş volume'de çalıştırır; bu yüzden yeni sütunlar
+    eski veritabanlarına kendiliğinden eklenmez. Dosyalar tekrar çalıştırılabilir olmalıdır.
+    """
+    if baglan is None:
+        return []
+    dosyalar = sorted(p for p in (ayarlar.KOK / "gis" / "init").glob("[0-9][0-9]_*.sql")
+                      if p.name[:2] not in ("00", "01"))
+    uygulanan = []
+    conn = baglan()
+    try:
+        with conn, conn.cursor() as cur:
+            for p in dosyalar:
+                cur.execute(p.read_text(encoding="utf-8"))
+                uygulanan.append(p.name)
+    finally:
+        conn.close()
+    return uygulanan
+
+
+def sahteye_gec(neden):
+    """Veritabanı yoksa demo durmasın: kümeleme sahte modüle geçer."""
+    global kaydet_ve_kumele, _kumeleri_listele, _kume_getir, yogun_bolgeler, kritik_noktalar, baglan, GIS_KAYNAK
+    kaydet_ve_kumele = sahte.kaydet_ve_kumele
+    _kumeleri_listele, _kume_getir = sahte.kumeleri_listele, sahte.kume_getir
+    yogun_bolgeler, kritik_noktalar = sahte.yogun_bolgeler, sahte.kritik_noktalar
+    baglan = None
+    GIS_KAYNAK = f"sahte ({neden})"
+    log.warning("Kümeleme SAHTE modüle geçti: %s", neden)
 
 
 def _tekrar_puani(n):

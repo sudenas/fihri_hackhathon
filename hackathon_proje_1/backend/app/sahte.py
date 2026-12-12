@@ -65,7 +65,8 @@ def kaydet_ve_kumele(ihbar):
             k["bildirim_sayisi"] = n + 1
             k["ihbarlar"].append(ihbar)
             if ihbar["hasar_siddeti_puani"] > k["hasar_siddeti_puani"]:
-                for a in ("sinif", "hasar_siddeti_puani", "tadilat_talimati", "derinlik", "foto_url"):
+                for a in ("sinif", "hasar_siddeti_puani", "tadilat_talimati", "derinlik", "foto_url",
+                          "aninda_bildirim"):
                     k[a] = ihbar.get(a)
             k["aciliyet_puani"] = max(k["aciliyet_puani"], ihbar["aciliyet_puani"])
             yeni = False

@@ -120,7 +120,7 @@ Bu klasör `hackathon_proje_1/gis/` altındadır. Backend (`backend/app/moduller
 from gis.kumeleme import kaydet_ve_kumele, kume_getir, kumeleri_listele
 ```
 Backend'in gönderdiği ek alanlar da tanınır: `foto_url` (`foto_yolu` yerine kaydedilir),
-`aninda_bildirim` (true ise `bildirim_gonder` da true olur). `derinlik` (Kişi 1, JSON) ve `celiski_aciklama` (Kişi 2, metin) ihbarla birlikte kaydedilir ve `GET /kume/{id}` → `ihbarlar[]` içinde döner. Tanınmayan alanlar (`ihbar_id` vb.) yok sayılır.
+`aninda_bildirim` (true ise `bildirim_gonder` da true olur). `derinlik` (Kişi 1, JSON), `celiski_aciklama` (Kişi 2, metin) ve `sahte_kontrol` (Kişi 2, JSON: EXIF konum/tarih, tekrar fotoğraf) ihbarla birlikte kaydedilir ve `GET /kume/{id}` → `ihbarlar[]` içinde döner. Tanınmayan alanlar (`ihbar_id` vb.) yok sayılır.
 Liste ve detay çıktılarında küme numarası hem `id` hem `kume_id` olarak, ihbar fotoğrafı hem `foto_yolu` hem `foto_url` olarak bulunur.
 Demo ihbarlarının fotoğrafı yoktur (`foto_url: null`).
 

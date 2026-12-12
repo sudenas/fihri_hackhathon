@@ -47,6 +47,7 @@ class IhbarGirdi(BaseModel):
     celiski: bool = Field(False, description="Fotoğraf ile metin çelişiyor mu")
     celiski_aciklama: Optional[str] = Field(None, description="Çelişkinin nedeni (Kişi 2)")
     derinlik: Optional[dict] = Field(None, description="Göreli derinlik + malzeme tahmini (Kişi 1)")
+    sahte_kontrol: Optional[dict] = Field(None, description="EXIF konum/tarih + tekrar fotoğraf kontrolü (Kişi 2)")
 
     model_config = {"json_schema_extra": {"example": {
         "sinif": "cukur_derin_cokme", "enlem": 41.2089, "boylam": 32.6190,
