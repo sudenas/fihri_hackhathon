@@ -72,6 +72,8 @@ function uyar(m) {
   if (!uyarilan.has(m)) { uyarilan.add(m); console.warn(`[sözleşme] ${m}`); }
 }
 export const konumluMu = (k) => Number.isFinite(k.enlem) && Number.isFinite(k.boylam);
+/** İhbar sahibi "düzeltilince SMS" istedi ve henüz gönderilmedi mi? */
+export const smsBekliyor = (i) => Boolean((i.bildirim_izni || i.telefon_var) && !i.bildirim_gonderildi);
 
 const KRITIK_TUR = { hastane: 'Hastane', okul: 'Okul', itfaiye: 'İtfaiye', ana_yol: 'Ana yol' };
 
@@ -139,6 +141,10 @@ export function kumeDuzelt(k) {
     aciklama: k.aciklama || [...ihbarlar].reverse().find((i) => i.aciklama)?.aciklama,
     ihbarlar,
     son_bildirim: k.guncelleme_zamani || k.son_bildirim,
+    durum: k.durum || 'acik',
+    // Düzeltme ve geri bildirim (bkz. issue: cozuldu ucu, telefon). Backend vermezse ihbarlardan sayılır.
+    // gis/sorgular.py telefonu döndürmez; ihbarda bildirim_izni + bildirim_gonderildi var.
+    telefon_sayisi: sayi(k.telefon_sayisi, ihbarlar.filter((i) => smsBekliyor(i)).length),
   };
 }
 
@@ -155,23 +161,50 @@ const siraliOncelik = (liste) => [...liste].sort((a, b) => b.oncelik_skoru - a.o
 
 /* ---------------- Belediye paneli ---------------- */
 
-/** Tüm açık kümeler (birim boşsa hepsi), öncelik sırasıyla. */
-export async function getKumeler(birim = '') {
+/**
+ * Kümeler (birim boşsa hepsi). durum: 'acik' (varsayılan, öncelik sırasıyla) ya da 'kapali' (düzeltilenler, en yeni önce).
+ */
+export async function getKumeler(birim = '', durum = 'acik') {
+  let liste;
   if (MOCK) {
-    // Liste ucu gibi: ihbarlar olmadan, çelişki sayısı backend/app/sahte.py > _ozet gibi eklenir.
-    const liste = mockOku().map(({ ihbarlar, en_yakin_kritik_nokta: _kn, ...k }) => {
+    // Liste ucu gibi: ihbarlar olmadan; çelişki ve telefon sayısı backend gibi eklenir.
+    liste = mockOku().filter((k) => k.durum === durum).map(({ ihbarlar, en_yakin_kritik_nokta: _kn, ...k }) => {
       const n = ihbarlar.filter((i) => i.celiski).length;
-      return kumeDuzelt({ ...k, celiskili_ihbar_sayisi: n, inceleme_gerekli: n > 0 });
-    });
-    return siraliOncelik(liste.filter((k) => !birim || k.birim === birim));
+      return kumeDuzelt({ ...k, celiskili_ihbar_sayisi: n, inceleme_gerekli: n > 0,
+        telefon_sayisi: ihbarlar.filter((i) => i.telefon).length });
+    }).filter((k) => !birim || k.birim === birim);
+  } else {
+    const q = new URLSearchParams({ ...(birim && { birim }), durum });
+    liste = listeDuzelt(await (await istek(`/panel/kumeler?${q}`, {}, true)).json());
   }
-  const q = birim ? `?birim=${encodeURIComponent(birim)}` : '';
-  return siraliOncelik(listeDuzelt(await (await istek(`/panel/kumeler${q}`, {}, true)).json()));
+  return durum === 'kapali'
+    ? liste.sort((a, b) => String(b.cozulme_zamani).localeCompare(String(a.cozulme_zamani)))
+    : siraliOncelik(liste);
+}
+
+/**
+ * POST /panel/kume/{id}/cozuldu {not?}: belediye "Düzeltildi" işaretler. Küme kapanır (durum 'kapali'),
+ * aynı noktaya sonra gelen ihbar yeni küme açar. Telefon bırakan vatandaşlar SMS kuyruğuna alınır.
+ * Yanıt: {kume_id, durum: 'kapali', cozulme_zamani, sms_kuyruga_alinan}
+ */
+export async function kumeyiCoz(id, not = '') {
+  // backend/app/main.py > kume_duzeltildi: POST /panel/kume/{id}/duzeltildi {cozum_notu}
+  //   -> {kume_id, durum, cozulme_zamani, zaten_kapaliydi, bildirim_gonderilen, sms_metni}
+  const r = MOCK ? await mockKumeyiCoz(id, not) : await (await istek(`/panel/kume/${id}/duzeltildi`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cozum_notu: not || null }),
+  }, true)).json();
+  return { ...r, sms_sayisi: sayi(r.bildirim_gonderilen ?? r.sms_kuyruga_alinan, 0) };
 }
 
 /** İş emri kartı. */
 export async function getKume(id) {
-  if (MOCK) return kumeDuzelt(mockOku().find((k) => k.kume_id === id));
+  if (MOCK) {
+    // Backend gibi: numaralar panele verilmez, yalnızca kaç kişinin SMS istediği.
+    const k = mockOku().find((x) => x.kume_id === id);
+    if (!k) return null;
+    const telefon_sayisi = k.ihbarlar.filter((i) => i.telefon).length;
+    return kumeDuzelt({ ...k, telefon_sayisi, ihbarlar: k.ihbarlar.map(({ telefon: _t, ...i }) => ({ ...i, telefon_var: Boolean(_t) })) });
+  }
   return kumeDuzelt(await (await istek(`/panel/kume/${id}`, {}, true)).json());
 }
 
@@ -225,14 +258,49 @@ export async function getKritikNoktalar() {
 /* ---------------- Vatandaş uygulaması ---------------- */
 
 /** POST /ihbar (multipart: foto, aciklama, enlem, boylam) -> {ihbar_no, durum, kategori?, birim?, mesaj} */
-export async function postIhbar({ foto, aciklama, enlem, boylam }) {
-  if (MOCK) return mockIhbar({ foto, aciklama, enlem, boylam });
+// telefon: isteğe bağlı, yalnızca "düzeltildi" SMS'i için; bildirim_izni olmadan gönderilmez.
+// Yanıt durum: 'iletildi' | 'inceleme' | 'soru' (yakında düzeltilmiş yer, bkz. ihbarYanitla) | 'eski_goruntu'
+export async function postIhbar({ foto, aciklama, enlem, boylam, telefon }) {
+  if (MOCK) return mockIhbar({ foto, aciklama, enlem, boylam, telefon });
   const fd = new FormData();
   fd.append('foto', foto);
   fd.append('aciklama', aciklama);
   fd.append('enlem', String(enlem));
   fd.append('boylam', String(boylam));
-  return (await istek('/ihbar', { method: 'POST', body: fd })).json();
+  if (telefon) {
+    fd.append('telefon', telefon);
+    fd.append('bildirim_izni', 'true');
+  }
+  return vatandasYanitDuzelt(await (await istek('/ihbar', { method: 'POST', body: fd })).json());
+}
+
+/**
+ * Vatandaş yanıtını tek şekle getirir (backend/app/main.py > ihbar_olustur, ihbar_yanit):
+ *   durum: 'iletildi' | 'inceleme' | 'soru' (yakında düzeltilmiş yer) | 'eski_goruntu'
+ *   soru ise: duzeltme_tarihi, soru (hazır metin), secenekler {evet, hayir, emin_degilim}
+ */
+function vatandasYanitDuzelt(y) {
+  return { ...y, duzeltme_tarihi: y.duzeltme_tarihi || y.cozulme_zamani };
+}
+
+/**
+ * POST /ihbar/{ihbar_no}/yanit {cevap}: "Bu yer X tarihinde düzeltildi; fotoğrafı bundan sonra mı çektiniz?"
+ *   'evet'          -> yeniden bozulmuş: yeni iş (onceki_kume_id ile işaretli)
+ *   'hayir'         -> eski görüntü: iş açılmaz ({durum: 'eski_goruntu'})
+ *   'emin_degilim'  -> inceleme listesine
+ */
+export async function ihbarYanitla(ihbarNo, cevap) {
+  if (MOCK) return vatandasYanitDuzelt(await mockIhbarYanitla(ihbarNo, cevap));
+  return vatandasYanitDuzelt(await (await istek(`/ihbar/${encodeURIComponent(ihbarNo)}/yanit`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cevap }),
+  })).json());
+}
+
+/** Türkiye cep numarası -> +905XXXXXXXXX; geçersizse null. */
+export function telefonDuzelt(girdi) {
+  const r = String(girdi || '').replace(/[\s()-]/g, '');
+  const m = r.match(/^(?:\+?90|0)?(5\d{9})$/);
+  return m ? `+90${m[1]}` : null;
 }
 
 /* ---------------- Sahte (mock) backend ----------------
@@ -285,7 +353,14 @@ function mockYogunBolgeler(birim) {
   }
   return { type: 'FeatureCollection', features: bolgeler };
 }
-export function mockSifirla() { localStorage.removeItem(ANAHTAR); localStorage.removeItem(INCELEME_ANAHTARI); }
+export function mockSifirla() {
+  ['fihri_mock_kumeler_v4', 'fihri_mock_inceleme_v1', 'fihri_mock_bekleyen_v1', 'fihri_mock_sms_kuyrugu_v1']
+    .forEach((a) => localStorage.removeItem(a));
+}
+/** Demo: SMS kuyruğu (gerçek SMS gönderilmez). Gerçek modda backend'in SMS sağlayıcısı devreye girer. */
+export function mockSmsKuyrugu() {
+  try { return JSON.parse(localStorage.getItem('fihri_mock_sms_kuyrugu_v1')) || []; } catch { return []; }
+}
 
 // Sahte inceleme listesi (GET /panel/inceleme şekli)
 const INCELEME_ANAHTARI = 'fihri_mock_inceleme_v1';
@@ -344,9 +419,15 @@ function metreFark(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-async function mockIhbar({ foto, aciklama, enlem, boylam }) {
+const YAKIN_COZUM_GUN = 14;   // bu kadar gün içinde düzeltilmiş yer için vatandaşa sorulur
+const YAKIN_COZUM_M = 15;     // aynı yer sayılan mesafe (kümelemeyle aynı)
+const BEKLEYEN_ANAHTAR = 'fihri_mock_bekleyen_v1';
+const SMS_ANAHTAR = 'fihri_mock_sms_kuyrugu_v1';
+const jsonOku = (a, v) => { try { return JSON.parse(localStorage.getItem(a)) ?? v; } catch { return v; } };
+const jsonYaz = (a, v) => localStorage.setItem(a, JSON.stringify(v));
+
+async function mockIhbar({ foto, aciklama, enlem, boylam, telefon }) {
   await new Promise((r) => setTimeout(r, 900)); // model çalışıyormuş gibi
-  const liste = mockOku();
   const sinif = tahminSinif(aciklama);
   const kategori = KATEGORI[sinif];
   const { url, w, h } = await kucukFoto(foto);
@@ -358,27 +439,48 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
   // Tarayıcıda küçültülen fotoğrafın EXIF'i yok: gerçek backend'de de bu durumda "dogrulanamadi" döner.
   const sahteKontrol = { konum_dogrulama: 'dogrulanamadi', exif_mesafe_m: null, foto_tarihi: null, eski_foto: false, tekrar_foto: false };
 
-  if (!sinif) {
-    const l = mockIncelemeOku();
-    l.unshift({ ihbar_id: ihbarNo, zaman: simdi, enlem, boylam, aciklama, foto_url: url, inceleme_nedeni: 'tespit_yok',
-      aciliyet: { aciliyet_puani: ap, seviye: ap >= 11 ? 'yuksek' : ap >= 6 ? 'orta' : 'dusuk', risk_ifadeleri: risk, celiski: false, celiski_aciklama: '' },
-      sahte_kontrol: sahteKontrol });
-    mockIncelemeYaz(l);
-    return { ihbar_no: ihbarNo, durum: 'inceleme',
-      mesaj: 'İhbarınız alındı. Fotoğrafta arıza otomatik tespit edilemedi; ekiplerimiz elle inceleyecek.' };
-  }
+  if (!sinif) return mockIncelemeyeAl({ ihbarNo, simdi, enlem, boylam, aciklama, url, ap, risk, sahteKontrol, neden: 'tespit_yok', telefon });
+
   const ihbar = {
     id: Date.now() % 1e6, foto_yolu: url, aciklama, sinif, guven: 0.78,
     bbox: [w * 0.3, h * 0.45, w * 0.7, h * 0.8].map(Math.round), alan_orani: 0.14,
     tadilat_talimati: TALIMAT[sinif] || null, hasar_siddeti_puani: SIDDET[sinif], aciliyet_puani: ap,
     risk_ifadeleri: risk, celiski: false, enlem, boylam, olusturma_zamani: simdi, sahte_kontrol: sahteKontrol,
+    ...(telefon && { telefon, bildirim_izni: true }),
     ...(kategori === 'cukur' && { derinlik: { goreli: 0.55, z_skoru: 3.3, seviye: 'orta', tahmini_derinlik_cm: 6, alan_m2: 0.5, malzeme_kg: 79 } }),
   };
-  let k = liste.find((x) => x.kategori === kategori && x.durum === 'acik' && metreFark(x, ihbar) <= 15);
+
+  // Aynı noktada aynı türden açık iş yoksa ama yakın zamanda DÜZELTİLMİŞ bir iş varsa vatandaşa sor.
+  const liste = mockOku();
+  const acikVar = liste.some((x) => x.kategori === kategori && x.durum === 'acik' && metreFark(x, ihbar) <= YAKIN_COZUM_M);
+  const sinir = Date.now() - YAKIN_COZUM_GUN * 864e5;
+  const cozulen = !acikVar && liste
+    .filter((x) => x.kategori === kategori && x.durum === 'kapali' && x.cozulme_zamani && Date.parse(x.cozulme_zamani) >= sinir
+      && metreFark(x, ihbar) <= YAKIN_COZUM_M)
+    .sort((a, b) => b.cozulme_zamani.localeCompare(a.cozulme_zamani))[0];
+  if (cozulen) {
+    const bekleyen = jsonOku(BEKLEYEN_ANAHTAR, {});
+    bekleyen[ihbarNo] = { ihbar, kategori, onceki_kume_id: cozulen.id, cozulme_zamani: cozulen.cozulme_zamani,
+      inceleme: { ihbarNo, simdi, enlem, boylam, aciklama, url, ap, risk, sahteKontrol, telefon } };
+    jsonYaz(BEKLEYEN_ANAHTAR, bekleyen);
+    return {
+      // backend/app/main.py ile aynı şekil
+      ihbar_no: ihbarNo, durum: 'soru', duzeltme_tarihi: cozulen.cozulme_zamani,
+      soru: `Bu noktadaki ${SINIF_AD_KUCUK[cozulen.sinif] || 'arıza'} ${tarihUzun(cozulen.cozulme_zamani)} tarihinde düzeltildi. Fotoğrafı bu tarihten sonra mı çektiniz?`,
+      secenekler: { evet: 'Evet, düzeltmeden sonra çektim', hayir: 'Hayır, daha önce çekmiştim', emin_degilim: 'Emin değilim' },
+    };
+  }
+  return mockKumeyeEkle(ihbar, kategori, ihbarNo);
+}
+
+function mockKumeyeEkle(ihbar, kategori, ihbarNo, oncekiKume = null) {
+  const liste = mockOku();
+  const { sinif, aciliyet_puani: ap, olusturma_zamani: simdi } = ihbar;
+  let k = liste.find((x) => x.kategori === kategori && x.durum === 'acik' && metreFark(x, ihbar) <= YAKIN_COZUM_M);
   if (k) {
     const n = k.bildirim_sayisi;
-    k.enlem = (k.enlem * n + enlem) / (n + 1);
-    k.boylam = (k.boylam * n + boylam) / (n + 1);
+    k.enlem = (k.enlem * n + ihbar.enlem) / (n + 1);
+    k.boylam = (k.boylam * n + ihbar.boylam) / (n + 1);
     k.bildirim_sayisi = n + 1;
     if (ihbar.hasar_siddeti_puani > k.hasar_siddeti_puani) {
       Object.assign(k, { sinif, hasar_siddeti_puani: ihbar.hasar_siddeti_puani, tadilat_talimati: ihbar.tadilat_talimati });
@@ -388,10 +490,11 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
   } else {
     const id = Math.max(0, ...liste.map((x) => x.id)) + 1;
     k = {
-      id, kume_id: id, kategori, sinif, birim: BIRIM[kategori], enlem, boylam, bildirim_sayisi: 1,
+      id, kume_id: id, kategori, sinif, birim: BIRIM[kategori], enlem: ihbar.enlem, boylam: ihbar.boylam, bildirim_sayisi: 1,
       hasar_siddeti_puani: SIDDET[sinif], aciliyet_puani: ap, kritik_yakinlik_puani: 8,
       tadilat_talimati: ihbar.tadilat_talimati, kok_neden_uyarilari: [], durum: 'acik',
       olusturma_zamani: simdi, ihbarlar: [ihbar], en_yakin_kritik_nokta: null,
+      ...(oncekiKume && { onceki_kume_id: oncekiKume.id, onceki_cozulme_zamani: oncekiKume.cozulme_zamani }),
     };
     liste.push(k);
   }
@@ -405,3 +508,65 @@ async function mockIhbar({ foto, aciklama, enlem, boylam }) {
     mesaj: `İhbarınız alındı ve ${k.birim}'ne iletildi. Teşekkür ederiz.`,
   };
 }
+
+function mockIncelemeyeAl({ ihbarNo, simdi, enlem, boylam, aciklama, url, ap, risk, sahteKontrol, neden, telefon }) {
+  const l = mockIncelemeOku();
+  l.unshift({ ihbar_id: ihbarNo, zaman: simdi, enlem, boylam, aciklama, foto_url: url, inceleme_nedeni: neden,
+    aciliyet: { aciliyet_puani: ap, seviye: ap >= 11 ? 'yuksek' : ap >= 6 ? 'orta' : 'dusuk', risk_ifadeleri: risk, celiski: false, celiski_aciklama: '' },
+    sahte_kontrol: sahteKontrol, telefon_var: Boolean(telefon) });
+  mockIncelemeYaz(l);
+  return { ihbar_no: ihbarNo, durum: 'inceleme',
+    mesaj: neden === 'duzeltme_sonrasi_belirsiz'
+      ? 'İhbarınız alındı. Bu nokta yakın zamanda düzeltildiği için ekiplerimiz yerinde kontrol edecek.'
+      : 'İhbarınız alındı. Fotoğrafta arıza otomatik tespit edilemedi; ekiplerimiz elle inceleyecek.' };
+}
+
+async function mockIhbarYanitla(ihbarNo, cevap) {
+  await new Promise((r) => setTimeout(r, 300));
+  const bekleyen = jsonOku(BEKLEYEN_ANAHTAR, {});
+  const b = bekleyen[ihbarNo];
+  if (!b) throw new Error('Bu ihbar için bekleyen bir soru yok (süresi dolmuş olabilir).');
+  delete bekleyen[ihbarNo];
+  jsonYaz(BEKLEYEN_ANAHTAR, bekleyen);
+  if (cevap === 'evet') {
+    const onceki = mockOku().find((x) => x.id === b.onceki_kume_id);
+    return mockKumeyeEkle(b.ihbar, b.kategori, ihbarNo, onceki);
+  }
+  if (cevap === 'hayir') {
+    return { ihbar_no: ihbarNo, durum: 'eski_goruntu',
+      mesaj: 'Teşekkür ederiz. Bu noktadaki arıza sizin fotoğrafınızdan sonra düzeltilmiş görünüyor; yeni bir iş açılmadı. Sorun devam ediyorsa güncel bir fotoğrafla tekrar bildirebilirsiniz.' };
+  }
+  return mockIncelemeyeAl({ ...b.inceleme, neden: 'duzeltme_sonrasi_belirsiz' });
+}
+
+async function mockKumeyiCoz(id, not) {
+  // backend/app/main.py > kume_duzeltildi ile aynı davranış ve yanıt şekli
+  await new Promise((r) => setTimeout(r, 300));
+  const liste = mockOku();
+  const k = liste.find((x) => x.id === id);
+  if (!k) throw new Error('Küme bulunamadı.');
+  const zaten = k.durum === 'kapali';
+  k.durum = 'kapali';
+  k.cozulme_zamani = k.cozulme_zamani || new Date().toISOString();
+  k.cozum_notu = not || k.cozum_notu || null;
+  const mesaj = `KentGözü: Bildirdiğiniz ${SINIF_AD_KUCUK[k.sinif] || 'arıza'} ${k.birim} tarafından `
+    + `${tarihKisa(k.cozulme_zamani)} tarihinde düzeltildi. Teşekkür ederiz.`;
+  // SMS (DEMO, gerçek SMS gönderilmez): izin verip henüz bildirim almamışlar; numara sonra silinir.
+  const bildirilecek = k.ihbarlar.filter((i) => i.telefon && i.bildirim_izni && !i.bildirim_gonderildi);
+  const kuyruk = jsonOku(SMS_ANAHTAR, []);
+  bildirilecek.forEach((i) => kuyruk.unshift({ zaman: new Date().toISOString(), alici: telefonMaskele(i.telefon),
+    mesaj, kanal: 'sms (demo, gönderilmedi)' }));
+  jsonYaz(SMS_ANAHTAR, kuyruk);
+  bildirilecek.forEach((i) => { delete i.telefon; i.bildirim_gonderildi = new Date().toISOString(); });
+  mockYaz(liste);
+  return { kume_id: id, durum: 'kapali', cozulme_zamani: k.cozulme_zamani, zaten_kapaliydi: zaten,
+    bildirim_gonderilen: bildirilecek.length, sms_metni: bildirilecek.length ? mesaj : null };
+}
+
+// backend/app/main.py > SINIF_ADI, _tarih_yaz, bildirim.maskele ile aynı
+const SINIF_AD_KUCUK = { cukur_yuzeysel: 'yol çukuru', cukur_orta: 'yol çukuru', cukur_derin_cokme: 'yol çökmesi',
+  su_arizasi: 'su arızası', elektrik_arizasi: 'elektrik arızası', kaldirim_tabela_hasari: 'kaldırım / tabela hasarı' };
+const tarihKisa = (iso) => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+const tarihUzun = tarihKisa;
+
+export const telefonMaskele = (t) => (t && t.length >= 13 ? `0${t.slice(3, 6)} *** ** ${t.slice(-2)}` : '***');

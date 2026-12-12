@@ -1,10 +1,10 @@
 // Belediye kontrol paneli: yalnızca takip eder; ihbarlar vatandaş uygulamasından (/vatandas) gelir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, mockSifirla, panelAnahtariKaydet,
+  getKume, getKumeler, getInceleme, getYogunBolgeler, getKritikNoktalar, kumeyiCoz, mockSifirla, panelAnahtariKaydet,
   YetkiHatasi, MOCK, API_URL,
 } from './api';
-import { BIRIMLER, SEVIYE_RENK } from './sabitler';
+import { BIRIMLER, SEVIYE, SEVIYE_RENK } from './sabitler';
 import OncelikHaritasi from './components/OncelikHaritasi';
 import IsListesi from './components/IsListesi';
 import IsEmriKarti from './components/IsEmriKarti';
@@ -35,6 +35,9 @@ export default function App() {
   const [sonGuncelleme, setSonGuncelleme] = useState(null);
   const [anahtarGerekli, setAnahtarGerekli] = useState(false);
   const [anahtarGirdi, setAnahtarGirdi] = useState('');
+  const [durumFiltre, setDurumFiltre] = useState('acik'); // 'acik' | 'kapali' (düzeltilenler)
+  const [kapaliKumeler, setKapaliKumeler] = useState([]);
+  const [bilgi, setBilgi] = useState(null);  // kısa bilgi mesajı (toast)
   const bilinen = useRef(null);          // kume_id -> bildirim_sayisi (yeni ihbarı yakalamak için)
   const bilinenInceleme = useRef(null);  // ihbar_id kümesi
 
@@ -101,10 +104,33 @@ export default function App() {
     return () => { iptal = true; };
   }, [yetkili, birim, sonGuncelleme]);
 
+  // Düzeltilenler: yalnızca o görünüm açıkken çekilir.
+  useEffect(() => {
+    if (!yetkili || durumFiltre !== 'kapali') return;
+    let iptal = false;
+    getKumeler('', 'kapali').then((l) => !iptal && setKapaliKumeler(l)).catch((e) => !iptal && setHata(e.message));
+    return () => { iptal = true; };
+  }, [yetkili, durumFiltre, sonGuncelleme]);
+
+  useEffect(() => {
+    if (!bilgi) return;
+    const t = setTimeout(() => setBilgi(null), 7000);
+    return () => clearTimeout(t);
+  }, [bilgi]);
+
   const kumeler = useMemo(
-    () => tumKumeler.filter((k) => !birim || k.birim === birim),
-    [tumKumeler, birim],
+    () => (durumFiltre === 'kapali' ? kapaliKumeler : tumKumeler).filter((k) => !birim || k.birim === birim),
+    [tumKumeler, kapaliKumeler, durumFiltre, birim],
   );
+
+  async function isiCoz(id, not) {
+    const s = await kumeyiCoz(id, not); // hata olursa kart gösterir
+    setSeciliId(null);
+    setBilgi(`✓ İş #${id} düzeltildi olarak işaretlendi.`
+      + (s.zaten_kapaliydi ? ' (Zaten kapalıydı.)' : '')
+      + (s.sms_sayisi ? ` ${s.sms_sayisi} vatandaşa “arıza giderildi” SMS’i gönderildi (demo: gerçek SMS gitmez).` : ''));
+    yenile();
+  }
 
   // Seçili kümenin iş emri kartı (GET /kume/{id}); bildirim sayısı değişince yeniden çekilir.
   const seciliSayi = tumKumeler.find((k) => k.kume_id === seciliId)?.bildirim_sayisi;
@@ -212,6 +238,7 @@ export default function App() {
 
       <BildirimUyarisi kume={uyari} onKapat={uyariyiKapat} onAc={uyariyiAc} />
       {!uyari && <BildirimUyarisi ihbar={incelemeUyari} onKapat={incelemeUyariKapat} onAc={incelemeUyariAc} />}
+      {bilgi && <div className="toast" role="status" onClick={() => setBilgi(null)}>{bilgi}</div>}
 
       <main className="govde">
         <aside className="sol">
@@ -227,16 +254,31 @@ export default function App() {
             </>
           ) : (
             <>
-              <div className="ozet">
-                {Object.entries(sayac).map(([p, n]) => (
-                  <div key={p} style={{ borderColor: SEVIYE_RENK[p] }}>
-                    <b>{n}</b><span>{p}</span>
-                  </div>
-                ))}
+              {durumFiltre === 'kapali' ? (
+                <div className="ozet tek">
+                  <div style={{ borderColor: '#2e7d55' }}><b>{kumeler.length}</b><span>düzeltilen iş</span></div>
+                </div>
+              ) : (
+                <div className="ozet">
+                  {Object.entries(sayac).map(([p, n]) => (
+                    <div key={p} style={{ borderColor: SEVIYE_RENK[p] }} title={SEVIYE[p].aciklama}>
+                      <b>{n}</b><span>{SEVIYE[p].ad}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="durum-secici" role="tablist">
+                <button className={durumFiltre === 'acik' ? 'aktif' : ''} onClick={() => { setDurumFiltre('acik'); setSeciliId(null); }}>
+                  Açık işler
+                </button>
+                <button className={durumFiltre === 'kapali' ? 'aktif' : ''} onClick={() => { setDurumFiltre('kapali'); setSeciliId(null); }}>
+                  ✓ Düzeltilenler
+                </button>
               </div>
-              <div className="liste-baslik">İş listesi · öncelik sırası</div>
+              <div className="liste-baslik">{durumFiltre === 'kapali' ? 'Düzeltilen işler · en yeni önce' : 'İş listesi · öncelik sırası'}</div>
               <HataSiniri ad="İş listesi" anahtar={sonGuncelleme?.getTime()}>
-                <IsListesi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} yukleniyor={yukleniyor} hata={hata} />
+                <IsListesi kumeler={kumeler} seciliId={seciliId} onSec={setSeciliId} yukleniyor={yukleniyor} hata={hata}
+                  kapali={durumFiltre === 'kapali'} />
               </HataSiniri>
             </>
           )}
@@ -262,7 +304,7 @@ export default function App() {
         ) : detay && (
           <aside className="sag">
             <HataSiniri ad="İş emri kartı" anahtar={detay.kume_id}>
-              <IsEmriKarti kume={detay} onKapat={() => setSeciliId(null)} />
+              <IsEmriKarti kume={detay} onKapat={() => setSeciliId(null)} onCoz={isiCoz} />
             </HataSiniri>
           </aside>
         )}

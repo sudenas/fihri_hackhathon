@@ -132,6 +132,37 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 .ihbar-gecmisi li { display: grid; grid-template-columns: 78px 1fr; gap: 8px; font-size: 13px; }
 .ihbar-gecmisi .zaman { color: var(--soluk); font-size: 12px; }
 .celiski-isaret { color: #a64b00; font-weight: 600; }
+/* Öncelik adları (Acil müdahale / Öncelikli / Planlı) */
+.rozet { min-width: 62px; text-align: center; }
+.rozet.seviye-P3 { color: #4a3a00; }
+.rozet.duzeltildi { background: #2e7d55; min-width: 28px; font-size: 13px; }
+.ozet div { flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px; }
+.ozet span { font-size: 11px; line-height: 1.2; }
+.skor-ad { font-size: 11px; font-weight: 600; white-space: nowrap; }
+
+/* Açık / düzeltilen seçici */
+.durum-secici { display: flex; margin: 0 12px 6px; background: var(--zemin); border-radius: 8px; padding: 3px; }
+.durum-secici button { flex: 1; border: 0; background: none; padding: 6px; font-weight: 600; color: var(--soluk); border-radius: 6px; }
+.durum-secici button.aktif { background: #fff; color: var(--ana); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.kapali-liste .is-baslik { color: var(--soluk); }
+
+/* Düzeltildi işaretleme */
+.cozum-alani { margin: 8px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cozum-alani.onay { flex-direction: column; align-items: stretch; gap: 6px; background: var(--vurgu-zemin); border: 1px solid #b9dcc8; border-radius: 8px; padding: 10px 12px; }
+.cozum-alani.onay ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--metin); }
+.cozum-alani textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--cizgi); border-radius: 6px; resize: vertical; }
+.cozum-dugmeler { display: flex; justify-content: flex-end; gap: 8px; }
+button.cozum-dugme { background: var(--vurgu); border-color: var(--vurgu); }
+button.cozum-dugme:hover { background: #256b48; }
+.cozum-bilgi { font-size: 12px; color: var(--soluk); }
+.uyari.yesil { background: var(--vurgu-zemin); color: var(--vurgu); }
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2100; max-width: 620px;
+  background: #1f2933; color: #fff; padding: 12px 18px; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.3);
+  font-weight: 500; cursor: pointer; animation: gir .25s ease-out;
+}
+
 /* Sahte / tekrar ihbar rozetleri */
 .rozetler { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .srozet { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 10px; white-space: nowrap; cursor: help; }
@@ -176,3 +207,4 @@ button.kapat { border: 0; background: none; font-size: 22px; line-height: 1; pad
 @keyframes nabiz { 50% { opacity: .3; } }
 @keyframes gir { from { opacity: 0; transform: translate(-50%, -12px); } }
 @keyframes nabizGolge { 50% { box-shadow: 0 6px 32px rgba(211,47,47,.85); } }
+.ozet.tek { grid-template-columns: 1fr; }

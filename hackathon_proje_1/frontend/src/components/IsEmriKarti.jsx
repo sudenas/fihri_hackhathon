@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { fotoGetir } from '../api';
-import { SEVIYE_RENK, sinifAdi } from '../sabitler';
+import { SEVIYE_RENK, seviyeAdi, sinifAdi } from '../sabitler';
 import SahteRozetleri from './SahteRozetleri';
+import { smsBekliyor } from '../api';
 
 // Fotoğraf + tespit kutuları. bbox piksel cinsinden [x1,y1,x2,y2]; görüntünün gerçek boyutuna göre yüzdeye çevrilir.
 // Fotoğraf /panel/foto üzerinden başlıkla çekilir (fotoGetir -> blob URL).
@@ -80,11 +81,66 @@ const BILESEN = [
   ['aciliyet', 'Aciliyet (metin)', 15],
 ];
 
-export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
+const tarihYaz = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+};
+
+// "Düzeltildi" işaretleme: tek tıkla kapanmasın diye onay adımı + isteğe bağlı not.
+function CozumAlani({ kume, onCoz }) {
+  const [acik, setAcik] = useState(false);
+  const [not, setNot] = useState('');
+  const [bekliyor, setBekliyor] = useState(false);
+  const [hata, setHata] = useState('');
+
+  async function onayla() {
+    setBekliyor(true);
+    setHata('');
+    try {
+      await onCoz(kume.kume_id, not.trim());
+    } catch (e) {
+      setHata(e.message);
+      setBekliyor(false);
+    }
+  }
+
+  if (!acik) {
+    return (
+      <div className="cozum-alani">
+        <button className="birincil cozum-dugme" onClick={() => setAcik(true)}>✓ Düzeltildi olarak işaretle</button>
+        {kume.telefon_sayisi > 0 && (
+          <span className="cozum-bilgi">📱 {kume.telefon_sayisi} vatandaş düzeltilince SMS istedi</span>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="cozum-alani onay">
+      <b>Bu iş düzeltildi olarak işaretlenecek</b>
+      <ul>
+        <li>{kume.bildirim_sayisi} bildirim kapanır, iş listesinden kalkar.</li>
+        <li>Aynı noktaya yeni ihbar gelirse vatandaşa “bu tarihten sonra mı çektiniz?” diye sorulur.</li>
+        {kume.telefon_sayisi > 0 && <li>{kume.telefon_sayisi} vatandaşa “arıza giderildi” SMS’i gönderilir.</li>}
+      </ul>
+      <textarea rows={2} placeholder="Not (isteğe bağlı): ör. Sıcak asfalt yapıldı, ekip 3" value={not}
+        onChange={(e) => setNot(e.target.value)} />
+      {hata && <div className="uyari kirmizi">{hata}</div>}
+      <div className="cozum-dugmeler">
+        <button onClick={() => setAcik(false)} disabled={bekliyor}>Vazgeç</button>
+        <button className="birincil cozum-dugme" onClick={onayla} disabled={bekliyor}>
+          {bekliyor ? 'İşaretleniyor…' : '✓ Onayla'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function IsEmriKarti({ kume, onKapat, onCoz, baslik = 'İş emri' }) {
   if (!kume) return null;
   const tespitler = kume.tespitler || [];
   const ana = tespitler[0] || {};
-  const renk = SEVIYE_RENK[kume.oncelik_seviyesi];
+  const kapali = kume.durum === 'kapali';
+  const renk = kapali ? '#2e7d55' : SEVIYE_RENK[kume.oncelik_seviyesi];
   const b = kume.skor_bilesenleri;
 
   return (
@@ -95,13 +151,27 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
           <div className="kart-alt">{sinifAdi(kume.sinif || ana.sinif)} · {kume.birim}</div>
         </div>
         <div className="skor-kutu" style={{ background: renk }}>
-          <div className="skor-buyuk">{kume.oncelik_skoru}</div>
-          <div>{kume.oncelik_seviyesi}</div>
+          <div className="skor-buyuk">{kapali ? '✓' : kume.oncelik_skoru}</div>
+          <div className="skor-ad">{kapali ? 'Düzeltildi' : seviyeAdi(kume.oncelik_seviyesi)}</div>
         </div>
         {onKapat && <button className="kapat" onClick={onKapat} aria-label="Kapat">×</button>}
       </div>
 
-      {kume.bildirim_gonder && <div className="uyari kirmizi">🚨 Anında bildirim gönderildi</div>}
+      {kapali && (
+        <div className="uyari yesil">
+          ✓ {tarihYaz(kume.cozulme_zamani)} tarihinde düzeltildi olarak işaretlendi.
+          {kume.cozum_notu && <><br /><i>“{kume.cozum_notu}”</i></>}
+        </div>
+      )}
+      {kume.onceki_kume_id != null && (
+        <div className="uyari turuncu">
+          🔁 Bu nokta daha önce düzeltilmişti{kume.onceki_cozulme_zamani ? ` (${tarihYaz(kume.onceki_cozulme_zamani)}, iş #${kume.onceki_kume_id})` : ` (iş #${kume.onceki_kume_id})`}.
+          Vatandaş fotoğrafı bu tarihten sonra çektiğini onayladı: yer yeniden bozulmuş, kalıcı onarım gerekebilir.
+        </div>
+      )}
+      {!kapali && onCoz && <CozumAlani kume={kume} onCoz={onCoz} />}
+
+      {!kapali && kume.bildirim_gonder && <div className="uyari kirmizi">🚨 Anında bildirim gönderildi</div>}
       {kume.aciliyet?.celiski && (
         <div className="uyari turuncu">⚠ Metin–fotoğraf çelişkisi: {kume.aciliyet.celiski_aciklama || 'İnceleme gerekli'}</div>
       )}
@@ -152,6 +222,11 @@ export default function IsEmriKarti({ kume, onKapat, baslik = 'İş emri' }) {
                 <span>
                   “{i.aciklama || '—'}”{i.celiski && <b className="celiski-isaret"> ⚠ çelişki</b>}
                   <SahteRozetleri kontrol={i.sahte_kontrol} />
+                  {(smsBekliyor(i) || i.bildirim_gonderildi) && (
+                    <span className="rozetler"><span className="srozet bilgi" title="Numara panelde gösterilmez (KVKK)">
+                      {i.bildirim_gonderildi ? '📱 SMS gönderildi' : '📱 Düzeltilince SMS istiyor'}
+                    </span></span>
+                  )}
                 </span>
               </li>
             ))}

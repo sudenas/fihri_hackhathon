@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Tooltip, Polygon, Marker, LayersControl, LayerGroup, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { SEVIYE_RENK, sinifAdi } from '../sabitler';
+import { SEVIYE, SEVIYE_RENK, seviyeAdi, sinifAdi } from '../sabitler';
 import { konumluMu } from '../api';
 import { KURUM } from '../kurum';
 
@@ -80,7 +80,7 @@ export default function OncelikHaritasi({
                     <Tooltip sticky>
                       <b>Yoğun arıza bölgesi</b><br />
                       {p.ariza_sayisi} arıza · {p.bildirim_sayisi} bildirim
-                      {p.p1_sayisi ? ` · ${p.p1_sayisi} P1` : ''}
+                      {p.p1_sayisi ? ` · ${p.p1_sayisi} acil müdahale` : ''}
                       {p.en_yuksek_oncelik_skoru != null && <><br />En yüksek skor: {p.en_yuksek_oncelik_skoru}</>}
                     </Tooltip>
                   </Polygon>
@@ -114,13 +114,13 @@ export default function OncelikHaritasi({
             } : {
               color: k.kume_id === seciliId ? '#111' : k.kok_neden_uyarilari?.length ? KURUM.renk.anaAcik : '#fff',
               weight: k.kume_id === seciliId ? 3 : k.kok_neden_uyarilari?.length ? 3 : 1.5,
-              fillColor: SEVIYE_RENK[k.oncelik_seviyesi],
+              fillColor: k.durum === 'kapali' ? '#2e7d55' : SEVIYE_RENK[k.oncelik_seviyesi],
               fillOpacity: 0.85,
             }}
             eventHandlers={incelemeModu ? {} : { click: () => onSec(k.kume_id) }}
           >
             <Tooltip direction="top" offset={[0, -6]}>
-              <b>#{k.kume_id} · {k.oncelik_seviyesi} · {k.oncelik_skoru}</b>
+              <b>#{k.kume_id} · {seviyeAdi(k.oncelik_seviyesi)} · {k.oncelik_skoru}/100</b>
               <br />
               {sinifAdi(k.sinif)} · {k.bildirim_sayisi} bildirim
               {k.kok_neden_uyarilari?.length > 0 && <><br />🔧 kök neden uyarısı</>}
@@ -151,8 +151,8 @@ export default function OncelikHaritasi({
         })}
       </MapContainer>
       <div className="lejant">
-        {Object.entries({ P1: '≥ 75', P2: '50–74', P3: '< 50' }).map(([p, a]) => (
-          <span key={p}><i style={{ background: SEVIYE_RENK[p] }} />{p} {a}</span>
+        {Object.entries(SEVIYE).map(([p, s]) => (
+          <span key={p} title={`${s.aciklama} (puan ${s.aralik})`}><i style={{ background: SEVIYE_RENK[p] }} />{s.ad}</span>
         ))}
         <span><i className="halka" />kök neden</span>
         {incelemeModu ? <span><i className="inceleme-nokta" />inceleme bekleyen</span> : <span><i className="bolge" />yoğun bölge</span>}
