@@ -34,6 +34,12 @@ YZ_MODEL = os.getenv("YZ_MODEL", "haywoodsloan/ai-image-detector-deploy").strip(
 YZ_ESIK = float(os.getenv("YZ_ESIK", "0.90"))
 # Görünmez filigran kontrolü (Stable Diffusion + Adobe TrustMark)
 YZ_FILIGRAN = os.getenv("YZ_FILIGRAN", "1") == "1"
+# Fotoğraf ilgililik kontrolü (backend/app/ilgi_kontrol.py, CLIP): afiş, selfie, ekran görüntüsü gibi altyapıyla
+# ilgisiz fotoğraflar iş açmaz. Olasılık ILGI_RED altındaysa ihbar kaydedilmez, ILGI_INCELEME altındaysa incelemeye
+# düşer. Model boş bırakılırsa kontrol kapalıdır. Model ~600 MB indirilir, ~350 MB bellek ister.
+ILGI_MODEL = os.getenv("ILGI_MODEL", "openai/clip-vit-base-patch32").strip()
+ILGI_RED = float(os.getenv("ILGI_RED", "0.25"))
+ILGI_INCELEME = float(os.getenv("ILGI_INCELEME", "0.60"))
 CORS_ADRESLERI = [a.strip() for a in os.getenv("CORS_ADRESLERI", "http://localhost:5173,http://localhost,https://localhost,capacitor://localhost").split(",")]
 
 YUKLEME_KLASORU.mkdir(parents=True, exist_ok=True)
@@ -48,6 +54,6 @@ VATANDAS_UYGULAMA = Path(os.getenv("VATANDAS_UYGULAMA", str(Path(__file__).resol
 # Oturum belirteçlerinin imza anahtarı. .env'de yoksa her açılışta rastgele üretilir (o zaman sunucu yeniden
 # başlayınca herkesin oturumu düşer). Üretimde mutlaka .env / Azure ayarlarında sabit tutun.
 OTURUM_ANAHTARI = os.getenv("OTURUM_ANAHTARI") or __import__("secrets").token_urlsafe(32)
-# Açıklama (NLP) fotoğraftaki arızayla çelişirse ihbar geri çevrilir, vatandaş düzeltip yeniden gönderir.
-# "0" yapılırsa eski davranış: ihbar kabul edilir, panelde "çelişki" rozetiyle görünür.
-CELISKI_REDDET = os.getenv("CELISKI_REDDET", "1") != "0"
+# Açıklama (NLP) fotoğraftaki arızayla çelişirse: varsayılan (0) ekip kararı #34, iş açılmaz, ihbar belediye
+# incelemesine düşer; "1" yapılırsa vatandaşa geri çevrilir, düzeltip yeniden gönderir.
+CELISKI_REDDET = os.getenv("CELISKI_REDDET", "0") == "1"

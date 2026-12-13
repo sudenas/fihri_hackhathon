@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from . import ayarlar, bildirim, derinlik, goruntu, hesaplar, moduller, sahte, yz_tespit
+from . import ayarlar, bildirim, derinlik, goruntu, hesaplar, ilgi_kontrol, moduller, sahte, yz_tespit
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
@@ -45,6 +45,7 @@ async def omur(_app):
     log.info("Yapay zekâ fotoğraf kontrolü: C2PA + meta veri%s%s",
              " + filigran (SD, TrustMark)" if yz_tespit.filigran_hazir() else "",
              f" + {ayarlar.YZ_MODEL}" if yz_tespit.model_hazir() else " (model yok)")
+    log.info("Fotoğraf ilgililik kontrolü: %s", ayarlar.ILGI_MODEL if ilgi_kontrol.hazir() else "kapalı")
     # Veritabanı (#10): ulaşılamıyorsa demo durmasın, sahte kümelemeye geç; ulaşılıyorsa geçişleri uygula
     db = moduller.veritabani_var()
     if db is False:
@@ -144,6 +145,12 @@ def _kumelenmeyen_yaz(ihbar_id, neden, kapat=False):
         log.exception("Kümeye girmeyen ihbar kaydedilemedi (%s)", neden)
 
 
+ILGISIZ_MESAJI = ("Fotoğrafta yol, kaldırım, su, elektrik ya da mazgal gibi bir altyapı görünmüyor ({en_yakin}), "
+                  "bu yüzden ihbar olarak kaydedilmedi. Arızanın fotoğrafını yerinde çekip tekrar gönderebilirsiniz.")
+CELISKI_MESAJI = ("İhbarınız alındı. Açıklamanız ile fotoğraf aynı sorunu göstermediği için ekiplerimiz fotoğrafı "
+                  "inceleyip doğru birime iletecek. Teşekkür ederiz.")
+BELIRSIZ_MESAJI = ("İhbarınız alındı. Fotoğrafta arıza net görünmediği için ekiplerimiz inceledikten sonra işleme "
+                   "alınacak. Teşekkür ederiz.")
 YZ_RED_MESAJI = ("Gönderdiğiniz görsel yapay zekâ ile üretilmiş görünüyor, bu yüzden ihbar olarak kaydedilmedi. "
                  "Arızayı gördüyseniz yerinde çektiğiniz bir fotoğrafla tekrar gönderebilirsiniz.")
 SMS_METNI = "Karabük Belediyesi: Bildirdiğiniz {sinif} giderildi. Teşekkür ederiz."
@@ -224,6 +231,8 @@ def saglik():
             "yapay_zeka_kontrolu": {"c2pa": True, "meta_veri": True, "filigran": yz_tespit.filigran_hazir(),
                                     "model": ayarlar.YZ_MODEL if yz_tespit.model_hazir() else None,
                                     "esik": ayarlar.YZ_ESIK},
+            "ilgi_kontrolu": {"model": ayarlar.ILGI_MODEL if ilgi_kontrol.hazir() else None,
+                              "red_esigi": ayarlar.ILGI_RED, "inceleme_esigi": ayarlar.ILGI_INCELEME},
             "inceleme_bekleyen": _bekleyen_sayisi(),
             "uygunsuz_foto_reddedilen": _uygunsuz["sayi"],
             "vatandas_uygulamasi": "/uygulama/" if ayarlar.VATANDAS_UYGULAMA.is_dir() else None}
@@ -255,7 +264,9 @@ def ihbar_olustur(foto: UploadFile = File(...),
                                               "seçer, fotoğraf yalnızca kanıttır (Su ve Kanalizasyon İdaresi).")):
     """Vatandaş ihbarı. Yanıt yalnızca onay bilgisidir; skor, küme, derinlik panelde görünür.
 
-    durum: "iletildi" | "inceleme" | "soru" | "eski_goruntu".
+    durum: "iletildi" | "inceleme" | "soru" | "eski_goruntu" | "reddedildi".
+    "reddedildi": görsel yapay zekâ ile üretilmiş ya da altyapıyla ilgisiz (afiş, selfie, ekran görüntüsü...).
+    "inceleme": açıklama başka bir arızayı anlatıyor, fotoğraf belirsiz ya da arıza tespit edilemedi.
     "soru" ise aynı noktada son 14 günde düzeltilmiş aynı tür arıza var (#20): vatandaş
     POST /ihbar/{ihbar_no}/yanit ile {"cevap": "evet" | "hayir" | "emin_degilim"} yanıtlar.
     """
@@ -299,6 +310,24 @@ def ihbar_olustur(foto: UploadFile = File(...),
         _kumelenmeyen_yaz(ihbar_id, "yapay_zeka", kapat=True)
         log.info("İhbar %s elendi: %s", ihbar_id, yz["aciklama"])
         return {"ihbar_no": ihbar_id, "durum": "reddedildi", "mesaj": YZ_RED_MESAJI}
+
+    # Fotoğraf ilgililiği (CLIP): afiş, selfie, ekran görüntüsü gibi altyapıyla ilgisiz fotoğraf iş açmaz.
+    # YOLO ilgisiz fotoğrafta da en yakın sınıfı bulabildiği için (ör. afiş -> tabela hasarı) YOLO'dan önce bakılır.
+    ilgi = None
+    try:
+        ilgi = ilgi_kontrol.kontrol(yol)
+    except Exception:
+        log.exception("Fotoğraf ilgililik kontrolü başarısız; ihbar normal akışla devam ediyor")
+    if ilgi and ilgi["karar"] == "ilgisiz":
+        _analizler[ihbar_id] = {"ihbar_id": ihbar_id, "zaman": datetime.now(timezone.utc).isoformat(),
+                                "enlem": enlem, "boylam": boylam, "aciklama": aciklama, "foto_url": foto_url,
+                                "goruntu": None, "aciliyet": {}, "sahte_kontrol": {"ilgi": ilgi}, "kume": None,
+                                "inceleme_nedeni": "ilgisiz_foto", "sonuc": "elendi", "yapay_zeka": yz,
+                                "sinif": None, "telefon_var": False}
+        _kumelenmeyen_yaz(ihbar_id, "ilgisiz_foto", kapat=True)
+        log.info("İhbar %s elendi: %s", ihbar_id, ilgi["aciklama"])
+        return {"ihbar_no": ihbar_id, "durum": "reddedildi",
+                "mesaj": ILGISIZ_MESAJI.format(en_yakin=ilgi["en_yakin"])}
 
     try:
         # Tıkalı mazgal YOLO'da yok: sınıf vatandaşın seçiminden gelir, fotoğraf kanıt olarak saklanır
@@ -344,6 +373,8 @@ def ihbar_olustur(foto: UploadFile = File(...),
             log.exception("Sahte ihbar kontrolü başarısız")
     if yz:  # panelde rozet ve analiz için ihbarla birlikte saklanır
         sahte_kontrol = {**(sahte_kontrol or {}), "yapay_zeka": yz}
+    if ilgi:
+        sahte_kontrol = {**(sahte_kontrol or {}), "ilgi": ilgi}
 
     kume, inceleme_nedeni = None, None
     if ana is None:
@@ -376,6 +407,18 @@ def ihbar_olustur(foto: UploadFile = File(...),
         _kumelenmeyen_yaz(ihbar_id, "yapay_zeka_suphesi")
         return {"ihbar_no": ihbar_id, "durum": "inceleme",
                 "mesaj": "İhbarınız alındı. Ekiplerimiz fotoğrafı inceledikten sonra işleme alınacak. Teşekkür ederiz."}
+
+    # Açıklama başka bir arızayı anlatıyorsa (metin-fotoğraf çelişkisi) ya da fotoğrafın altyapıyla ilgisi
+    # belirsizse iş açılmaz: ihbar belediye incelemesine düşer, belediye onaylarsa iş açılır.
+    inceleme_on = None
+    if ana is not None and a.get("celiski"):
+        inceleme_on = ("metin_celiskisi", CELISKI_MESAJI)
+    elif ana is not None and ilgi and ilgi["karar"] == "belirsiz":
+        inceleme_on = ("ilgisi_belirsiz", BELIRSIZ_MESAJI)
+    if inceleme_on:
+        _analizler[ihbar_id].update(ihbar=ihbar, inceleme_nedeni=inceleme_on[0])
+        _kumelenmeyen_yaz(ihbar_id, inceleme_on[0])
+        return {"ihbar_no": ihbar_id, "durum": "inceleme", "mesaj": inceleme_on[1]}
 
     if ana is not None:
         # #20: aynı noktada aynı tür arıza son 14 günde düzeltildiyse kümelemeden önce vatandaşa sor
@@ -615,8 +658,8 @@ def harita():
 def inceleme_bekleyenler(durum: Literal["bekliyor", "onaylandi", "reddedildi", "kapandi", "tum"] = "bekliyor"):
     """Kümeye düşmeyen ihbarlar (#11), en yeni önce. Veritabanında kalıcıdır.
 
-    inceleme_nedeni: tespit_yok | kayit_hatasi | cozulen_yer_belirsiz | yapay_zeka_suphesi (bekleyenler);
-    yapay_zeka (kesin, elendi) ve eski_goruntu "kapandi" durumundadır, ?durum=kapandi ya da tum ile görülür.
+    inceleme_nedeni: tespit_yok | kayit_hatasi | cozulen_yer_belirsiz | yapay_zeka_suphesi | metin_celiskisi |
+    ilgisi_belirsiz (bekleyenler); yapay_zeka (kesin, elendi), ilgisiz_foto ve eski_goruntu "kapandi" durumundadır, ?durum=kapandi ya da tum ile görülür.
     ise_donusturulebilir: true ise POST /panel/inceleme/{ihbar_id}/onayla ile iş açılabilir.
     """
     try:

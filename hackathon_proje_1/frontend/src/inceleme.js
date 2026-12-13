@@ -7,6 +7,9 @@ export const NEDEN_AD = {
   yapay_zeka_suphesi: { kisa: 'YZ şüphesi', uzun: 'Fotoğraf yapay zekâ ile üretilmiş olabilir. Gerçekse işe dönüştürün, değilse reddedin.' },
   yapay_zeka: { kisa: 'YZ görseli', uzun: 'Fotoğraf yapay zekâ ile üretilmiş bulundu; ihbar elendi.' },
   eski_goruntu: { kisa: 'Eski görüntü', uzun: 'Vatandaş fotoğrafın düzeltmeden önce çekildiğini belirtti; iş açılmadı.' },
+  metin_celiskisi: { kisa: 'Metin–foto çelişkisi', uzun: 'Açıklama başka bir arızayı anlatıyor, fotoğrafta başka bir şey tespit edildi; iş açılmadı. Fotoğrafa bakın: gerçekse işe dönüştürün, değilse reddedin.' },
+  ilgisi_belirsiz: { kisa: 'Fotoğraf belirsiz', uzun: 'Fotoğrafın yol / altyapıyla ilgisi belirsiz (ör. manzara); iş açılmadı. Gerçek bir arızaysa işe dönüştürün.' },
+  ilgisiz_foto: { kisa: 'İlgisiz fotoğraf', uzun: 'Fotoğrafta altyapı görünmüyor (afiş, ekran görüntüsü, selfie vb.); ihbar kaydedilmedi.' },
 };
 
 export function zamanOnce(iso) {
