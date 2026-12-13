@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { seviyeAdi, sinifAdi } from '../sabitler';
+import { NEDEN_AD } from '../inceleme';
 import Ikon from './Ikon';
 
 // Ekranın üstünde uyarı:
@@ -20,7 +21,7 @@ export default function BildirimUyarisi({ kume, ihbar, onAc, onKapat }) {
         <span className="bildirim-ikon"><Ikon ad="not" /></span>
         <div onClick={onAc} className="bildirim-metin">
           <b>İnceleme bekliyor · aciliyet {ihbar.aciliyet?.aciliyet_puani ?? 0}/15</b>
-          <span>“{(ihbar.aciklama || '').slice(0, 80)}” · fotoğrafta arıza tespit edilemedi. Görmek için tıklayın.</span>
+          <span>“{(ihbar.aciklama || '').slice(0, 80)}” · {(NEDEN_AD[ihbar.inceleme_nedeni]?.kisa || 'inceleme gerekli').toLocaleLowerCase('tr')}. Görmek için tıklayın.</span>
         </div>
         <button className="kapat" onClick={onKapat} aria-label="Kapat">×</button>
       </div>
