@@ -75,6 +75,21 @@ function DuzeltilmisSorusu({ sonuc, onCevap }) {
   );
 }
 
+// Vatandaş açıklama yazmaz, hazır ifadeleri seçer: aciliyet puanı (nlp/aciliyet.py, nlp/kurallar.py) herkes için
+// aynı ifadelerden hesaplanır, "yaralı var" demeyi unutan da işaretleyebilir. Her ifade kurallar.py'deki
+// TEHLIKE / BAGLAM listesinde karşılığı olan sözcüklerle yazıldı; değiştirirken oradaki anahtarları koruyun.
+// MAZGAL seçilirse ihbar tıkalı mazgal olarak (sorun_turu=tikali_mazgal) Su ve Kanalizasyon İdaresi'ne gider.
+const MAZGAL = 'Mazgal tıkalı, su birikiyor';
+const IFADE_GRUPLARI = [
+  { ad: 'Ne gördünüz?', ifadeler: ['Çukur var', 'Derin çukur', 'Yol çöktü', 'Su kaçağı var', 'Boru patladı, su fışkırıyor',
+    'Su bastı', MAZGAL, 'Rögar kapağı yok', 'Lamba yanmıyor', 'Kablo kopmuş, yerde', 'Direk devrildi',
+    'Kıvılcım çıkıyor', 'Kaldırım kırık', 'Tabela yıkıldı'] },
+  { ad: 'Tehlike var mı?', tehlike: true, ifadeler: ['Yaralı var', 'Araç battı', 'Elektrik çarptı', 'Gaz kokusu var',
+    'Yangın var', 'Duman çıkıyor'] },
+  { ad: 'Neresi?', ifadeler: ['Okul önünde', 'Hastane yakınında', 'Çocuklar geçiyor', 'Yaşlı ve engelliler geçiyor',
+    'Ana yol / kavşakta', 'Geceleri karanlık'] },
+];
+
 // Backend yanıtı (backend/app/main.py > ihbar_olustur, ihbar onayı):
 //   {ihbar_no, durum: "iletildi" | "inceleme" | "eski_goruntu", kategori?, birim?, mesaj}
 function Sonuc({ sonuc, onYeni, kanal }) {
@@ -143,7 +158,7 @@ function BasariPenceresi({ onKapat }) {
 export default function VatandasApp() {
   const [foto, setFoto] = useState(null);
   const [onizleme, setOnizleme] = useState(null);
-  const [aciklama, setAciklama] = useState('');
+  const [secili, setSecili] = useState([]); // seçilen hazır ifadeler, seçiliş sırasıyla
   const [konum, setKonum] = useState(null);
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState('');
@@ -152,7 +167,9 @@ export default function VatandasApp() {
   const [kanal, setKanal] = useState('');     // '' | 'sms' | 'eposta'
   const [iletisim, setIletisim] = useState('');
   const [izin, setIzin] = useState(false);
-  const [mazgal, setMazgal] = useState(false); // tıkalı mazgal: sınıf vatandaşın seçimi, fotoğraf kanıt
+  const aciklama = secili.join('. ');
+  const mazgal = secili.includes(MAZGAL); // tıkalı mazgal: sınıf vatandaşın seçimi, fotoğraf kanıt
+  const ifadeSec = (i) => setSecili((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]));
 
   useEffect(() => () => onizleme && URL.revokeObjectURL(onizleme), [onizleme]);
 
@@ -174,7 +191,7 @@ export default function VatandasApp() {
   async function gonder(e) {
     e.preventDefault();
     if (!foto) return setHata('Lütfen bir fotoğraf ekleyin.');
-    if (!aciklama.trim()) return setHata('Lütfen kısa bir açıklama yazın.');
+    if (!secili.length) return setHata('Lütfen gördüğünüzü aşağıdaki ifadelerden seçin.');
     if (!konum) return setHata('Lütfen konumu seçin.');
     let tel = null, ep = null;
     if (kanal) {
@@ -202,8 +219,8 @@ export default function VatandasApp() {
   }
 
   function yeniIhbar() {
-    setSonuc(null); setFoto(null); setOnizleme(null); setAciklama(''); setKonum(null);
-    setKanal(''); setIletisim(''); setIzin(false); setMazgal(false);
+    setSonuc(null); setFoto(null); setOnizleme(null); setSecili([]); setKonum(null);
+    setKanal(''); setIletisim(''); setIzin(false);
   }
 
   async function duzeltilmisCevap(cevap) {
@@ -238,26 +255,26 @@ export default function VatandasApp() {
             <input type="file" accept="image/*" capture="environment" onChange={fotoSec} hidden />
           </label>
 
-          <label className="v-adim" htmlFor="aciklama">2 · Ne gördünüz?</label>
-          <textarea
-            id="aciklama"
-            placeholder="Örn. Okul önünde derin çukur var, bir araç içine battı."
-            value={aciklama}
-            onChange={(e) => setAciklama(e.target.value)}
-            rows={3}
-          />
-          <label className="v-adim">3 · Sorun türü</label>
-          {/* Tıkalı mazgal YOLO'da yok: vatandaş seçer, fotoğraf kanıttır (backend sorun_turu=tikali_mazgal) */}
-          <div className="v-kanallar v-tur" role="radiogroup" aria-label="Sorun türü">
-            {[[false, '✨ Otomatik algıla', 'fotoğraftan'], [true, '🌧 Tıkalı mazgal', 'yağmur ızgarası']].map(([d, ad, alt]) => (
-              <button type="button" key={ad} role="radio" aria-checked={mazgal === d}
-                className={mazgal === d ? 'secili' : ''} onClick={() => setMazgal(d)}>
-                {ad}<small>{alt}</small>
-              </button>
-            ))}
+          <label className="v-adim">2 · Ne gördünüz? <span className="v-istege">(birden fazla seçebilirsiniz)</span></label>
+          {IFADE_GRUPLARI.map((g) => (
+            <div key={g.ad} className="v-ifade-grup">
+              <span className="v-ifade-baslik">{g.ad}</span>
+              <div className="v-ifadeler">
+                {g.ifadeler.map((i) => (
+                  <button type="button" key={i} aria-pressed={secili.includes(i)} onClick={() => ifadeSec(i)}
+                    className={`${secili.includes(i) ? 'secili' : ''} ${g.tehlike ? 'tehlike' : ''}`}>
+                    {i === MAZGAL ? '🌧 ' : ''}{i}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className={`v-aciklama ${aciklama ? '' : 'bos'}`} aria-live="polite">
+            {aciklama || 'Seçtikleriniz burada görünecek.'}
           </div>
+          {mazgal && <div className="v-soluk">🌧 Tıkalı mazgal ihbarı Su ve Kanalizasyon İdaresi'ne gider.</div>}
 
-          <label className="v-adim">4 · Konum</label>
+          <label className="v-adim">3 · Konum</label>
           <button type="button" className="v-ikincil" onClick={konumumuKullan}>📍 Konumumu kullan</button>
           <MapContainer center={HARITA_MERKEZI} zoom={14} className="v-harita">
             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap" />
@@ -267,7 +284,7 @@ export default function VatandasApp() {
             {konum ? `Seçilen konum: ${konum[0].toFixed(5)}, ${konum[1].toFixed(5)}` : 'veya haritaya dokunarak seçin'}
           </div>
 
-          <label className="v-adim">5 · Arıza giderilince haber verelim mi? <span className="v-istege">(isteğe bağlı)</span></label>
+          <label className="v-adim">4 · Arıza giderilince haber verelim mi? <span className="v-istege">(isteğe bağlı)</span></label>
           <div className="v-kanallar" role="radiogroup">
             {[['', 'Bildirim istemiyorum'], ['sms', 'SMS'], ['eposta', 'E-posta']].map(([d, ad]) => (
               <button type="button" key={d} role="radio" aria-checked={kanal === d}

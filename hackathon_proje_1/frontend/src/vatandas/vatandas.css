@@ -52,8 +52,16 @@
 .v-girdi:focus { outline: 2px solid var(--ana-acik); outline-offset: 1px; }
 .v-onay { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--soluk); line-height: 1.4; }
 .v-onay input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
-.v-tur button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; font-size: 15px; }
-.v-tur small { font-weight: 400; font-size: 12px; color: var(--soluk); }
+/* Hazır ifadeler: vatandaş yazmaz, seçer */
+.v-ifade-grup { display: flex; flex-direction: column; gap: 6px; }
+.v-ifade-baslik { font-size: 13px; font-weight: 600; color: var(--soluk); }
+.v-ifadeler { display: flex; flex-wrap: wrap; gap: 6px; }
+.v-ifadeler button { padding: 8px 12px; border-radius: 999px; border: 1px solid #d3dae1; background: #fff; color: var(--ana); font-size: 14px; }
+.v-ifadeler button.secili { border-color: var(--ana); background: var(--ana); color: #fff; }
+.v-ifadeler button.tehlike { border-color: #f2b8b5; color: #b3261e; }
+.v-ifadeler button.tehlike.secili { background: #c62828; border-color: #c62828; color: #fff; }
+.v-aciklama { background: var(--zemin); border: 1px solid var(--cizgi); border-radius: 10px; padding: 10px 12px; font-size: 14px; min-height: 42px; }
+.v-aciklama.bos { color: var(--soluk); }
 
 /* "Yakın zamanda düzeltildi" sorusu */
 .v-tik.soru { background: var(--ana-acik); }
